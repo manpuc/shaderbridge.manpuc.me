@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import ThemeToggle from "@/components/ThemeToggle";
 import IntroAccordion from "@/components/IntroAccordion";
+import TranslatorApp from "@/components/translator/TranslatorApp";
 import Footer from "@/components/Footer.astro";
 import { getTranslation, DEFAULT_LANGUAGE } from "@/lib/i18n";
 
@@ -20,6 +21,8 @@ const t = getTranslation(lang);
 			<h1>{t.h1Title}</h1>
 			<p class="description">{t.description}</p>
 		</header>
+
+		<TranslatorApp client:load t={t} />
 
 		<IntroAccordion client:load t={t} />
 

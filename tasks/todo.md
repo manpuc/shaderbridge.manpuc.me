@@ -47,27 +47,27 @@ Plan: `plan.md` / Spec: `../SPEC.md`
   - Verify: レポート記録
   - Files: tasks/spike-chrome-translator.md
 
-- [ ] Task 3-1: TranslationEngine インターフェースと Chrome 実装
+- [x] Task 3-1: TranslationEngine インターフェースと Chrome 実装
   - Acceptance: availability の3状態、モデル取得（user gesture 起点）、進捗、キャンセルが動く
   - Verify: ブラウザでダミー zip を使って確認
   - Files: src/lib/translate/engine.ts, chrome.ts
 
-- [ ] Task 3-2: 翻訳フロー制御（読込→検出→既存訳→未訳翻訳→編集データ）
+- [x] Task 3-2: 翻訳フロー制御（読込→検出→既存訳→未訳翻訳→編集データ）
   - Acceptance: 途中失敗・キャンセルでも未訳が原文で埋まり、キーが欠けない
   - Verify: `pnpm test` と手動確認
   - Files: src/lib/translate/flow.ts, flow.test.ts
 
-- [ ] Task 4-1: DropZone と EnginePicker と進捗 UI
+- [x] Task 4-1: DropZone と EnginePicker と進捗 UI
   - Acceptance: zip のドロップ／選択、エンジン状態表示、代替への誘導、進捗とキャンセルが操作できる
   - Verify: ブラウザ確認
   - Files: src/components/translator/DropZone.tsx, EnginePicker.tsx
 
-- [ ] Task 4-2: ReviewTable（確認・編集画面）
+- [x] Task 4-2: ReviewTable（確認・編集画面）
   - Acceptance: 検索、フィルタ（未訳／警告／既存）、編集、警告表示が動き、全件確認なしでダウンロードできる
   - Verify: ブラウザ確認
   - Files: src/components/translator/ReviewTable.tsx
 
-- [ ] Task 4-3: ページ組み立てとダウンロード生成
+- [x] Task 4-3: ページ組み立てとダウンロード生成
   - Acceptance: トップページで全フローが完走し、`_ja.zip` がダウンロードできる。文言の直書きがない
   - Verify: `pnpm build`、ブラウザ確認、辞書経由の目視確認
   - Files: src/pages/index.astro, src/lib/i18n/ja.ts
