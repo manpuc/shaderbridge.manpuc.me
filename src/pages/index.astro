@@ -1,0 +1,28 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import ThemeToggle from "@/components/ThemeToggle";
+import IntroAccordion from "@/components/IntroAccordion";
+import Footer from "@/components/Footer.astro";
+import { getTranslation, DEFAULT_LANGUAGE } from "@/lib/i18n";
+
+const lang = DEFAULT_LANGUAGE;
+const t = getTranslation(lang);
+---
+
+<Layout title={t.title} description={t.metaDescription} lang={lang}>
+	<div class="top-controls">
+		<ThemeToggle client:load label={t.themeToggleLabel} />
+	</div>
+
+	<main class="container">
+		<header>
+			<div class="brand-name">{t.heading}</div>
+			<h1>{t.h1Title}</h1>
+			<p class="description">{t.description}</p>
+		</header>
+
+		<IntroAccordion client:load t={t} />
+
+		<Footer t={t} />
+	</main>
+</Layout>

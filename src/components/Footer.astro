@@ -1,0 +1,59 @@
+---
+import type { Translation } from "@/lib/i18n";
+
+interface Props {
+	t: Translation;
+}
+
+const { t } = Astro.props;
+---
+
+<footer>
+	<div class="footer-main">
+		<div class="footer-credit">
+			{t.footer}
+		</div>
+	</div>
+
+	<div class="footer-bottom">
+		<a
+			href="https://www.manpuc.me"
+			target="_blank"
+			rel="noopener noreferrer"
+			class="footer-info"
+		>
+			<img
+				src="/manpuc-logo.svg"
+				alt="manpuc official developer logo"
+				class="footer-logo"
+				width="24"
+				height="24"
+				loading="lazy"
+			/>
+			<span class="developed-by">{t.developedBy}</span>
+		</a>
+	</div>
+</footer>
+
+<style>
+	.footer-main {
+		text-align: center;
+	}
+	.footer-credit {
+		text-align: center;
+		line-height: 1.5;
+	}
+	.footer-bottom {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		width: 100%;
+	}
+	@media (pointer: coarse) {
+		.footer-info {
+			min-height: 44px;
+		}
+	}
+</style>

@@ -1,0 +1,1 @@
+{"compilerOptions":{"esModuleInterop":true,"jsx":"react-jsx","jsxImportSource":"react","paths":{"@/*":["./src/*"]},"resolveJsonModule":true},"exclude":["dist","node_modules"],"extends":"astro/tsconfigs/strict","include":[".astro/types.d.ts","**/*"]}

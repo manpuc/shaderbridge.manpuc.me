@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="a" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <style>
+      .b {
+        fill: #007aff;
+      }
+
+      .c {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <rect class="b" width="128" height="128" rx="25.6" ry="25.6"/>
+  <rect class="c" x="41.6699169" y="41.6699169" width="44.6601661" height="44.6601661" rx="3.5325126" ry="3.5325126"/>
+  <rect class="c" x="39.0652179" y="39.0652179" width="49.8695642" height="49.8695642" rx="4.9360991" ry="4.9360991" transform="translate(64 -26.509668) rotate(45)"/>
+</svg>
