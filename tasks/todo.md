@@ -37,12 +37,14 @@ Plan: `plan.md` / Spec: `../SPEC.md`
   - Verify: `pnpm test`
   - Files: src/lib/pack/zip.ts, zip.test.ts
 
-- [ ] Task 2-1: スパイク S1（Transformers 英→日モデル実測）
+- [x] Task 2-1: スパイク S1（Transformers 英→日モデル実測）
+  - Result (2026-12-08): 不採用。Kadonox/opus-tatoeba-en-ja-onnx (q8) は 252.6MB、短い設定ラベル19件中まともな訳は6件のみ。V1 は Chrome Translator のみで確定（本人が決定）。詳細は tasks/spike-transformers.md
   - Acceptance: 候補モデルのサイズ・取得時間・推論時間・訳質の実測レポートがあり、採用可否の材料が揃う
   - Verify: レポートを本人が確認し、SPEC の Open Question 1 を更新する
   - Files: tasks/spike-transformers.md
 
 - [ ] Task 2-2: スパイク S2（Chrome Translator 実測）
+  - Note (2026-12-08): Muse 環境では実測できないため、Task 6-1/6-2 と合わせて本人の Chrome で実測する
   - Acceptance: Complementary 規模の全訳時間と分割粒度の実測があり、進捗／キャンセル設計が決まる
   - Verify: レポート記録
   - Files: tasks/spike-chrome-translator.md
@@ -72,7 +74,8 @@ Plan: `plan.md` / Spec: `../SPEC.md`
   - Verify: `pnpm build`、ブラウザ確認、辞書経由の目視確認
   - Files: src/pages/index.astro, src/lib/i18n/ja.ts
 
-- [ ] Task 5-1: Transformers.js エンジン実装（Task 2-1 の採用判定後）
+- [-] Task 5-1: Transformers.js エンジン実装（Task 2-1 の採用判定後）
+  - Skipped (2026-12-08): S1 不採用のため V1 では実装しない。Firefox 対応が必要になった時点で M2M100 等で再スパイクする
   - Acceptance: Worker + WASM で翻訳でき、モデル取得のサイズと進捗が表示される
   - Verify: Firefox で全フロー完走
   - Files: src/lib/translate/translate.worker.ts, worker-client.ts

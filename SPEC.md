@@ -208,7 +208,7 @@ tests/                        # Vitest（lib 配下に co-locate でも可、Pac
 
 ## 11. Open Questions
 
-1. Transformers.js 用の英→日モデルの特定: 公式 ONNX 変換が確認できないため、採用モデルの選定と量子化サイズ・速度の実測が要る。実装前に小さな検証（スパイク）で決める。候補が成立しない場合、代替エンジンは M2M100 等への差し替えも含めて再検討する
+1. ~~Transformers.js 用の英→日モデルの特定~~ 解決済み（2026-12-08）: スパイク S1 の結果、Opus-MT 系は不採用（Kadonox/opus-tatoeba-en-ja-onnx q8 で 252.6MB、短い設定ラベルの誤訳多数）。V1 は Chrome Translator のみとし、Transformers.js 実装（Phase 5）は行わない。エンジン接口と未実装スタブは残し、Firefox 対応が必要になった時点で M2M100 等で再スパイクする。詳細は tasks/spike-transformers.md
 2. 大規模パック（Complementary は数百〜千行規模）での Chrome Translator の所要時間と、分割呼び出しの粒度: 実測してから進捗表示とキャンセルの粒度を決める
 3. ~~公開時のサイト名とサブドメイン~~ 解決済み（2026-12-08）: 製品名 ShaderBridge、サブドメイン shaderbridge.manpuc.me、リポジトリ名も同名とする
 
