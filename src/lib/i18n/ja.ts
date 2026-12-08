@@ -35,6 +35,12 @@ const ja: Translation = {
 	errorMissingSourceLang: "翻訳元の英語ファイル（{file}）が見つかりません。別のパックをお選びください。",
 	errorEmptyDrop: "ファイルが認識されませんでした。シェーダーパックの .zip ファイルをドロップしてください。",
 	errorReadFailed: "ファイルの読み込みに失敗しました。もう一度お試しください。",
+	errorTranslationBrowserUnsupported: "このブラウザは組み込み翻訳 API に対応していません",
+	errorTranslationPairUnsupported: "この言語ペアはサポートされていません",
+	errorTranslationNotImplemented: "選択された翻訳エンジンは準備中です",
+	errorTranslationDownloadFailed: "言語パックの取得に失敗しました",
+	errorTranslationIncomplete: "翻訳エンジンから一部の結果が返されませんでした",
+	errorTranslationFailed: "翻訳処理に失敗しました",
 
 	engineSectionTitle: "翻訳エンジン",
 	engineGroupAriaLabel: "翻訳エンジンの選択",

@@ -33,6 +33,12 @@ export interface Translation {
 	errorMissingSourceLang: string;
 	errorEmptyDrop: string;
 	errorReadFailed: string;
+	errorTranslationBrowserUnsupported: string;
+	errorTranslationPairUnsupported: string;
+	errorTranslationNotImplemented: string;
+	errorTranslationDownloadFailed: string;
+	errorTranslationIncomplete: string;
+	errorTranslationFailed: string;
 
 	engineSectionTitle: string;
 	engineGroupAriaLabel: string;

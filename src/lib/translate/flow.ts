@@ -8,7 +8,13 @@ import {
 } from '../lang/protect';
 import { mergeTranslations, missingKeys } from '../lang/merge';
 import { readPack, writePack, type ShaderPack } from '../pack/zip';
-import type { TranslationEngine } from './engine';
+import {
+  isTranslationErrorCode,
+  type TranslationEngine,
+  type TranslationErrorCode,
+} from './engine';
+
+export type { TranslationErrorCode };
 
 export interface LoadedPack {
   fileName: string;
@@ -40,8 +46,9 @@ export interface TranslationFlowResult {
   status: TranslationFlowStatus;
   translatedCount: number;
   untranslatedCount: number;
+  /** Diagnostic message for logging/tests; UI must render localized text via errorCode. */
   errorMessage?: string;
-  errorCode?: string;
+  errorCode?: TranslationErrorCode;
 }
 
 export interface TranslateFlowOptions {
@@ -119,7 +126,7 @@ export async function translateLoadedPack(
   const translatedMap = new Map<string, TranslatedItem>();
   let status: TranslationFlowStatus = 'completed';
   let errorMessage: string | undefined;
-  let errorCode: string | undefined;
+  let errorCode: TranslationErrorCode | undefined;
 
   if (totalToTranslate > 0) {
     if (options?.signal?.aborted) {
@@ -206,6 +213,7 @@ export async function translateLoadedPack(
 
           if (batchOut.length < batch.length) {
             status = 'partial-error';
+            errorCode = 'incomplete-results';
             errorMessage = 'Translation engine returned incomplete results';
             break;
           }
@@ -215,10 +223,11 @@ export async function translateLoadedPack(
           } else {
             status = 'partial-error';
             errorMessage = err instanceof Error ? err.message : String(err);
-            if (err && typeof err === 'object' && 'code' in err) {
-              const rawCode = (err as { code?: unknown }).code;
-              if (typeof rawCode === 'string') errorCode = rawCode;
-            }
+            const rawCode =
+              err && typeof err === 'object' && 'code' in err
+                ? (err as { code?: unknown }).code
+                : undefined;
+            errorCode = isTranslationErrorCode(rawCode) ? rawCode : 'translation-failed';
           }
           break;
         }

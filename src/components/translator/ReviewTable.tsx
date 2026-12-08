@@ -11,7 +11,11 @@ import {
 import { formatMessage, type Translation } from '@/lib/i18n';
 import type { ResolvedPair } from '@/lib/lang/pairs';
 import type { TranslationWarning } from '@/lib/lang/protect';
-import type { ReviewEntry, TranslationFlowStatus } from '@/lib/translate/flow';
+import type {
+  ReviewEntry,
+  TranslationErrorCode,
+  TranslationFlowStatus,
+} from '@/lib/translate/flow';
 
 type FilterKind = 'all' | 'untranslated' | 'warning' | 'existing';
 
@@ -23,13 +27,34 @@ interface ReviewTableProps {
   entries: readonly ReviewEntry[];
   outputFileName: string;
   flowStatus: TranslationFlowStatus;
-  errorMessage?: string;
+  errorCode?: TranslationErrorCode;
   translatedCount: number;
   untranslatedCount: number;
   onEdit: (key: string, value: string) => void;
   onDownload: () => void;
   onBackToEngine?: () => void;
   onReset: () => void;
+}
+
+function translationErrorText(
+  errorCode: TranslationErrorCode | undefined,
+  t: Translation,
+): string {
+  switch (errorCode) {
+    case 'browser-unsupported':
+      return t.errorTranslationBrowserUnsupported;
+    case 'pair-unsupported':
+      return t.errorTranslationPairUnsupported;
+    case 'not-implemented':
+      return t.errorTranslationNotImplemented;
+    case 'download-failed':
+      return t.errorTranslationDownloadFailed;
+    case 'incomplete-results':
+      return t.errorTranslationIncomplete;
+    case 'translation-failed':
+    default:
+      return t.errorTranslationFailed;
+  }
 }
 
 function warningLabel(
@@ -55,7 +80,7 @@ export default function ReviewTable({
   entries,
   outputFileName,
   flowStatus,
-  errorMessage,
+  errorCode,
   translatedCount,
   untranslatedCount,
   onEdit,
@@ -130,7 +155,7 @@ export default function ReviewTable({
       return {
         className: 'review-banner is-error',
         text: formatMessage(t.reviewStatusPartialError, {
-          error: errorMessage ?? '',
+          error: translationErrorText(errorCode, t),
           translated: translatedCount,
           untranslated: untranslatedCount,
         }),
@@ -140,7 +165,7 @@ export default function ReviewTable({
       className: 'review-banner is-success',
       text: t.reviewStatusCompleted,
     };
-  }, [errorMessage, flowStatus, t, translatedCount, untranslatedCount]);
+  }, [errorCode, flowStatus, t, translatedCount, untranslatedCount]);
 
   return (
     <section className="card review-card">

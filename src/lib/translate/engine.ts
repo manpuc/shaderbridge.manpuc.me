@@ -10,6 +10,37 @@ export type EngineUnavailableReason =
   | 'not-implemented'
   | 'download-failed';
 
+export type TranslationErrorCode =
+  | 'browser-unsupported'
+  | 'pair-unsupported'
+  | 'not-implemented'
+  | 'download-failed'
+  | 'incomplete-results'
+  | 'translation-failed';
+
+const KNOWN_TRANSLATION_ERROR_CODES: ReadonlySet<string> = new Set<TranslationErrorCode>([
+  'browser-unsupported',
+  'pair-unsupported',
+  'not-implemented',
+  'download-failed',
+  'incomplete-results',
+  'translation-failed',
+]);
+
+export function isTranslationErrorCode(value: unknown): value is TranslationErrorCode {
+  return typeof value === 'string' && KNOWN_TRANSLATION_ERROR_CODES.has(value);
+}
+
+export class TranslationEngineError extends Error {
+  readonly code: TranslationErrorCode;
+
+  constructor(code: TranslationErrorCode, message: string) {
+    super(message);
+    this.name = 'TranslationEngineError';
+    this.code = code;
+  }
+}
+
 export interface TranslateOptions {
   signal?: AbortSignal;
   onDownloadProgress?: (ratio: number) => void;
@@ -45,7 +76,10 @@ export function createUnavailableTransformersEngine(): TranslationEngine {
       return 'not-implemented';
     },
     async translate(): Promise<string[]> {
-      throw new Error('Transformers.js engine is not yet implemented');
+      throw new TranslationEngineError(
+        'not-implemented',
+        'Transformers.js engine is not yet implemented',
+      );
     },
   };
 }

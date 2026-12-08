@@ -82,9 +82,14 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
 
+interface CachedTranslator {
+  instance: ChromeTranslatorInstance;
+  creationSignal?: AbortSignal;
+}
+
 export class ChromeTranslatorEngine implements TranslationEngine {
   readonly id = 'chrome-translator' as const;
-  private cache = new Map<string, ChromeTranslatorInstance>();
+  private cache = new Map<string, CachedTranslator>();
   private lastFailure = new Map<string, EngineUnavailableReason>();
 
   async availability(pair: LanguagePair): Promise<EngineAvailability> {
@@ -154,27 +159,43 @@ export class ChromeTranslatorEngine implements TranslationEngine {
       throw createAbortError();
     }
 
+    const key = pairKey(pair);
     const translator = await this.getOrCreate(
       pair,
       options?.onDownloadProgress,
       options?.signal,
     );
 
+    const evictIfSameSignal = () => {
+      if (options?.signal && this.cache.get(key)?.creationSignal === options.signal) {
+        this.cache.delete(key);
+      }
+    };
+
     const results: string[] = [];
     for (let i = 0; i < texts.length; i++) {
       if (options?.signal?.aborted) {
+        evictIfSameSignal();
         throw createAbortError();
       }
-      const translated = await translator.translate(
-        texts[i],
-        options?.signal ? { signal: options.signal } : undefined,
-      );
-      if (options?.signal?.aborted) {
-        throw createAbortError();
+      try {
+        const translated = await translator.translate(
+          texts[i],
+          options?.signal ? { signal: options.signal } : undefined,
+        );
+        if (options?.signal?.aborted) {
+          evictIfSameSignal();
+          throw createAbortError();
+        }
+        results.push(translated);
+        options?.onItem?.(i, translated);
+        onProgress(i + 1, texts.length);
+      } catch (err) {
+        if (options?.signal?.aborted || isAbortError(err)) {
+          evictIfSameSignal();
+        }
+        throw err;
       }
-      results.push(translated);
-      options?.onItem?.(i, translated);
-      onProgress(i + 1, texts.length);
     }
     return results;
   }
@@ -197,11 +218,15 @@ export class ChromeTranslatorEngine implements TranslationEngine {
     const key = pairKey(pair);
     const cached = this.cache.get(key);
     if (cached) {
-      return Promise.resolve(cached);
+      if (!cached.creationSignal?.aborted) {
+        return Promise.resolve(cached.instance);
+      }
+      this.cache.delete(key);
     }
 
     // Aborting the signal passed to Translator.create destroys the resulting
-    // instance per Web API spec, so evict it from cache when aborted.
+    // instance per Web API spec. Evict during create() via listener and check
+    // creationSignal.aborted on later cache reads so the listener can be removed.
     let abortListener: (() => void) | undefined;
     if (signal) {
       abortListener = () => {
@@ -232,13 +257,10 @@ export class ChromeTranslatorEngine implements TranslationEngine {
           throw createAbortError();
         }
         this.lastFailure.delete(key);
-        this.cache.set(key, instance);
+        this.cache.set(key, { instance, creationSignal: signal });
         return instance;
       })
       .catch((err) => {
-        if (abortListener && signal) {
-          signal.removeEventListener('abort', abortListener);
-        }
         if (signal?.aborted || isAbortError(err)) {
           this.cache.delete(key);
           throw isAbortError(err) ? err : createAbortError();
@@ -246,6 +268,11 @@ export class ChromeTranslatorEngine implements TranslationEngine {
         this.lastFailure.set(key, 'download-failed');
         const message = err instanceof Error ? err.message : String(err);
         throw new ChromeTranslatorError('download-failed', message);
+      })
+      .finally(() => {
+        if (abortListener && signal) {
+          signal.removeEventListener('abort', abortListener);
+        }
       });
   }
 }

@@ -146,4 +146,27 @@ describe('ChromeTranslatorEngine', () => {
     await expect(engine.translate(['after'], pair, () => {})).resolves.toEqual(['訳:after']);
     expect(create).toHaveBeenCalledTimes(2);
   });
+
+  it('removes the abort listener on prepare success and still evicts if aborted later', async () => {
+    const controller = new AbortController();
+    const removeSpy = vi.spyOn(controller.signal, 'removeEventListener');
+    const translate = vi.fn(async (text: string) => `訳:${text}`);
+    const create = vi.fn(async () => ({ translate }));
+
+    setGlobalTranslator({
+      availability: vi.fn(async () => 'downloadable'),
+      create,
+    });
+
+    const engine = createChromeTranslatorEngine();
+    await engine.prepare(pair, undefined, controller.signal);
+
+    expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function));
+
+    // Aborting after prepare() succeeded should still evict the cached instance
+    // without relying on a retained event listener.
+    controller.abort();
+    await expect(engine.translate(['after'], pair, () => {})).resolves.toEqual(['訳:after']);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
 });

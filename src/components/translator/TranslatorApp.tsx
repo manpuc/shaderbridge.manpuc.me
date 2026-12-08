@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Languages, Play, X } from 'lucide-react';
 import { formatMessage, type Translation } from '@/lib/i18n';
-import { LANGUAGE_PAIRS, outputZipName } from '@/lib/lang/pairs';
-import { PackReadError } from '@/lib/pack/zip';
+import { LANGUAGE_PAIRS, outputZipName, type ResolvedPair } from '@/lib/lang/pairs';
+import { PackReadError, type PackErrorCode } from '@/lib/pack/zip';
 import { createChromeTranslatorEngine } from '@/lib/translate/chrome';
 import {
   createUnavailableTransformersEngine,
+  isTranslationErrorCode,
   type EngineId,
   type TranslationEngine,
 } from '@/lib/translate/engine';
@@ -31,6 +32,31 @@ const INITIAL_ENGINE_STATE: EngineState = {
   downloadProgress: null,
   prepareError: null,
 };
+
+function packErrorText(code: PackErrorCode, pair: ResolvedPair, t: Translation): string {
+  switch (code) {
+    case 'invalid-zip':
+      return t.errorInvalidZip;
+    case 'missing-source-lang':
+      return formatMessage(t.errorMissingSourceLang, { file: pair.sourceFile });
+  }
+}
+
+function prepareErrorText(err: unknown, t: Translation): string {
+  const rawCode =
+    err && typeof err === 'object' && 'code' in err
+      ? (err as { code?: unknown }).code
+      : undefined;
+  if (!isTranslationErrorCode(rawCode)) return t.enginePrepareError;
+  switch (rawCode) {
+    case 'browser-unsupported':
+      return t.engineReasonBrowserUnsupported;
+    case 'pair-unsupported':
+      return t.engineReasonPairUnsupported;
+    default:
+      return t.enginePrepareError;
+  }
+}
 
 interface TranslatorAppProps {
   t: Translation;
@@ -122,11 +148,7 @@ export default function TranslatorApp({ t }: TranslatorAppProps) {
       setEntries([]);
       setPhase('setup');
       if (err instanceof PackReadError) {
-        if (err.code === 'invalid-zip') {
-          setPackError(t.errorInvalidZip);
-        } else {
-          setPackError(formatMessage(t.errorMissingSourceLang, { file: pair.sourceFile }));
-        }
+        setPackError(packErrorText(err.code, pair, t));
       } else {
         setPackError(t.errorReadFailed);
       }
@@ -207,7 +229,7 @@ export default function TranslatorApp({ t }: TranslatorAppProps) {
             ...prev[id],
             preparing: false,
             downloadProgress: null,
-            prepareError: aborted ? null : t.enginePrepareError,
+            prepareError: aborted ? null : prepareErrorText(err, t),
           },
         }));
         void refreshEngineAvailability([id]);
@@ -427,7 +449,7 @@ export default function TranslatorApp({ t }: TranslatorAppProps) {
           entries={entries}
           outputFileName={outputFileName}
           flowStatus={flowResult.status}
-          errorMessage={flowResult.errorMessage}
+          errorCode={flowResult.errorCode}
           translatedCount={flowResult.translatedCount}
           untranslatedCount={flowResult.untranslatedCount}
           onEdit={handleEditEntry}

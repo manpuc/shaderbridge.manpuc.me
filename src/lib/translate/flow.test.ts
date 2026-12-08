@@ -3,7 +3,8 @@ import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { getPair } from '../lang/pairs';
 import { parseLang, langEntries } from '../lang/parse';
 import { PackReadError } from '../pack/zip';
-import type { TranslationEngine } from './engine';
+import { createUnavailableTransformersEngine, type TranslationEngine } from './engine';
+import { ChromeTranslatorError } from './chrome';
 import {
   loadPackForTranslation,
   translateLoadedPack,
@@ -162,6 +163,7 @@ describe('translation flow control', () => {
     const result = await translateLoadedPack(loaded, engine, { batchSize: 2 });
 
     expect(result.status).toBe('partial-error');
+    expect(result.errorCode).toBe('translation-failed');
     expect(result.errorMessage).toContain('translator crashed');
     expect(result.translatedCount).toBe(3);
     expect(result.untranslatedCount).toBe(1);
@@ -363,5 +365,50 @@ describe('translation flow control', () => {
     const dotLoaded = loadPackForTranslation(dotSlashZip, 'dot.zip', pair);
     expect(dotLoaded.pack.sourcePath).toBe('shaders/lang/en_US.lang');
     expect(dotLoaded.existingCount).toBe(1);
+  });
+
+  it('sets incomplete-results errorCode and falls back to source when engine returns too few items', async () => {
+    const enLang = 'option.A=Alpha\noption.B=Beta\n';
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate() {
+        return ['アルファ'];
+      },
+    };
+
+    const result = await runTranslationFlow(inputZip, 'Short.zip', pair, engine);
+    expect(result.status).toBe('partial-error');
+    expect(result.errorCode).toBe('incomplete-results');
+    expect(result.translatedCount).toBe(1);
+    expect(result.untranslatedCount).toBe(1);
+    expect(result.entries.map((e) => [e.key, e.status, e.translation])).toEqual([
+      ['option.A', 'translated', 'アルファ'],
+      ['option.B', 'untranslated', 'Beta'],
+    ]);
+  });
+
+  it('propagates structured engine error codes (download-failed, not-implemented) into TranslationFlowResult', async () => {
+    const enLang = 'option.A=Alpha\n';
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+
+    const downloadFailEngine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'downloadable',
+      async translate() {
+        throw new ChromeTranslatorError('download-failed', 'network down');
+      },
+    };
+    const dlResult = await runTranslationFlow(inputZip, 'DL.zip', pair, downloadFailEngine);
+    expect(dlResult.status).toBe('partial-error');
+    expect(dlResult.errorCode).toBe('download-failed');
+    expect(dlResult.entries[0].translation).toBe('Alpha');
+
+    const stubEngine = createUnavailableTransformersEngine();
+    const stubResult = await runTranslationFlow(inputZip, 'Stub.zip', pair, stubEngine);
+    expect(stubResult.status).toBe('partial-error');
+    expect(stubResult.errorCode).toBe('not-implemented');
+    expect(stubResult.entries[0].translation).toBe('Alpha');
   });
 });
