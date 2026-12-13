@@ -14,6 +14,23 @@ describe('value protection', () => {
     expect(restored.text).toBe('§aこんにちは世界§r See https://example.com/docs for 16 chunks\\nSecond line');
   });
 
+  it('restores placeholders whose case Chrome Translator rewrote', () => {
+    // Real output from BSL v10.1.9 (2026-12-13): [[PROTECT_A]] came back as
+    // [[Protect_A]] / [[protect_a]], mixed within a single string.
+    const { tokens } = protectValue('§cOff §e[*] §rOn');
+    const translated = '[[protect_a]]オフ [[Protect_B]][*][[protect_c]]オン';
+    const restored = restoreValue(translated, tokens);
+    expect(restored.ok).toBe(true);
+    expect(restored.text).toBe('§cオフ §e[*]§rオン');
+  });
+
+  it('restores placeholders with stray spaces inside the brackets', () => {
+    const { tokens } = protectValue('§cOff');
+    const restored = restoreValue('[[ PROTECT_A ]]オフ', tokens);
+    expect(restored.ok).toBe(true);
+    expect(restored.text).toBe('§cオフ');
+  });
+
   it('reports failure when a placeholder is dropped by the translator', () => {
     const { text, tokens } = protectValue(SOURCE);
     const broken = text.slice(0, 4);

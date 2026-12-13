@@ -25,6 +25,19 @@ function placeholder(index: number): string {
 
 const PROTECT_PATTERN = /§.|https?:\/\/[^\s]+|\\n/g;
 
+// Chrome Translator rewrites placeholder case ([[PROTECT_A]] comes back as
+// [[Protect_A]] or [[protect_a]], sometimes mixed within one string), so
+// restoration must match case-insensitively and tolerate stray spaces.
+const PLACEHOLDER_PATTERN = /\[\[\s*PROTECT_([A-Z]+)\s*\]\]/gi;
+
+function placeholderIndex(suffix: string): number {
+  let n = 0;
+  for (const ch of suffix.toUpperCase()) {
+    n = n * 26 + (ch.charCodeAt(0) - 64);
+  }
+  return n - 1;
+}
+
 export function protectValue(value: string): ProtectedValue {
   const tokens: string[] = [];
   const text = value.replace(PROTECT_PATTERN, (match) => {
@@ -36,24 +49,20 @@ export function protectValue(value: string): ProtectedValue {
 }
 
 export function restoreValue(text: string, tokens: string[]): RestoreResult {
-  let out = text;
-  const missing: string[] = [];
-  tokens.forEach((original, i) => {
-    const token = placeholder(i);
-    if (out.includes(token)) {
-      out = out.replace(token, original);
-    } else {
-      missing.push(original);
-    }
+  const restored = new Set<number>();
+  const out = text.replace(PLACEHOLDER_PATTERN, (match, suffix: string) => {
+    const index = placeholderIndex(suffix);
+    const original = tokens[index];
+    if (original === undefined) return match;
+    restored.add(index);
+    return original;
   });
+  const missing = tokens.filter((_, i) => !restored.has(i));
   return { text: out, ok: missing.length === 0, missing };
 }
 
-function numbersIn(text: string, tokens: string[]): string[] {
-  let stripped = text;
-  tokens.forEach((_, i) => {
-    stripped = stripped.split(placeholder(i)).join(' ');
-  });
+function numbersIn(text: string): string[] {
+  const stripped = text.replace(PLACEHOLDER_PATTERN, ' ');
   return stripped.match(/\d+(?:\.\d+)?/g) ?? [];
 }
 
@@ -66,9 +75,8 @@ export function validateTranslation(
   if (!restoreOk) warnings.push('restore-failed');
   if (source.trim() !== '' && translated.trim() === '') warnings.push('empty-translation');
 
-  const { tokens } = protectValue(source);
-  const sourceNumbers = numbersIn(protectValue(source).text, tokens);
-  const translatedNumbers = numbersIn(translated, tokens);
+  const sourceNumbers = numbersIn(protectValue(source).text);
+  const translatedNumbers = numbersIn(translated);
   const remaining = [...translatedNumbers];
   for (const num of sourceNumbers) {
     const idx = remaining.indexOf(num);
