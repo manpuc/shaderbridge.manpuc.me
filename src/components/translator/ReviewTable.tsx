@@ -294,7 +294,7 @@ export default function ReviewTable({
             return (
               <li
                 key={entry.key}
-                className={`review-entry${entry.warnings.length > 0 ? ' has-warning' : ''}`}
+                className="review-entry"
               >
                 <div className="review-entry-head">
                   <code className="review-entry-key">{entry.key}</code>
