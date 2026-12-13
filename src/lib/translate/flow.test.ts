@@ -327,6 +327,37 @@ describe('translation flow control', () => {
     expect(result.entries[0].status).toBe('existing');
   });
 
+  it('passes author-credit ABOUT subkeys through untranslated but translates the label', async () => {
+    // Real BSL v10.1.9 keys: MT turned "by Capt Tatsu" into "タツ大尉による".
+    const enLang = [
+      'option.ABOUT=About',
+      'option.ABOUT.comment=by Capt Tatsu. capttatsu.com',
+      'value.ABOUT.0=by Capt Tatsu',
+      '',
+    ].join('\n');
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+
+    const receivedTexts: string[] = [];
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate(texts) {
+        receivedTexts.push(...texts);
+        return texts.map((t) => t.replace('About', '概要'));
+      },
+    };
+
+    const result = await runTranslationFlow(inputZip, 'BSL.zip', pair, engine);
+
+    expect(receivedTexts).toEqual(['About']);
+    expect(result.entries.map((e) => [e.key, e.translation, e.warnings])).toEqual([
+      ['option.ABOUT', '概要', []],
+      ['option.ABOUT.comment', 'by Capt Tatsu. capttatsu.com', []],
+      ['value.ABOUT.0', 'by Capt Tatsu', []],
+    ]);
+    expect(result.untranslatedCount).toBe(0);
+  });
+
   it('handles zip errors and safely normalizes paths (__MACOSX, ./ prefix, traversal)', () => {
     expect(() =>
       loadPackForTranslation(new Uint8Array([1, 2, 3, 4]), 'bad.zip', pair),

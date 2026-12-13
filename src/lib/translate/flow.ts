@@ -61,6 +61,12 @@ export interface TranslateFlowOptions {
 const DEFAULT_BATCH_SIZE = 20;
 const PLACEHOLDER_ONLY_PATTERN = /^(\s*\[\[PROTECT_[A-Z]+\]\]\s*)*$/;
 
+// Author-credit subkeys (option.ABOUT.comment, value.ABOUT.0) hold proper
+// nouns like "by Capt Tatsu" that MT mangles ("タツ大尉による", BSL v10.1.9),
+// so they pass through untranslated. The option.ABOUT label itself has no
+// trailing segment and still gets translated.
+const CREDIT_KEY_PATTERN = /(^|\.)ABOUT\./;
+
 function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
@@ -143,8 +149,13 @@ export async function translateLoadedPack(
         const source = sourceEntries.get(key) ?? '';
         const prot = protectValue(source);
         // Pure format-code / URL / empty values have no natural language to translate;
-        // skipping MT avoids stripping or corrupting literal tokens.
-        if (source === '' || PLACEHOLDER_ONLY_PATTERN.test(prot.text)) {
+        // skipping MT avoids stripping or corrupting literal tokens. Author
+        // credits are skipped for the same reason (see CREDIT_KEY_PATTERN).
+        if (
+          source === '' ||
+          PLACEHOLDER_ONLY_PATTERN.test(prot.text) ||
+          CREDIT_KEY_PATTERN.test(key)
+        ) {
           const restored = restoreValue(prot.text, prot.tokens);
           translatedMap.set(key, {
             translation: restored.text,
