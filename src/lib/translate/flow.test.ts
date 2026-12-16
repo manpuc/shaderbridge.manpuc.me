@@ -125,6 +125,37 @@ describe('translation flow control', () => {
     expect(outputKeys).toEqual(sourceKeys);
   });
 
+  it('updates the Japanese file in a wrapped pack with mixed-case locale names', async () => {
+    const sourcePath = 'MyPack/shaders/lang/EN_us.lang';
+    const existingPath = 'MyPack/shaders/lang/JA_jp.lang';
+    const shaderPath = 'MyPack/shaders/program/final.glsl';
+    const enLang = 'option.A=Alpha\noption.B=Beta\n';
+    const inputZip = makeZip({
+      [sourcePath]: enLang,
+      [existingPath]: 'option.A=既存の訳\n',
+      [shaderPath]: GLSL,
+    });
+
+    const translate = vi.fn(async (_texts: string[]) => ['ベータ']);
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      translate,
+    };
+
+    const result = await runTranslationFlow(inputZip, 'MyPack.zip', pair, engine);
+    expect(result.status).toBe('completed');
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(translate.mock.calls[0]?.[0]).toEqual(['Beta']);
+
+    const output = unzipSync(buildOutputPack(result.loaded, result.entries).data);
+    const targetPath = 'MyPack/shaders/lang/ja_JP.lang';
+    expect(Object.keys(output).sort()).toEqual([sourcePath, targetPath, shaderPath].sort());
+    expect(strFromU8(output[targetPath])).toBe('option.A=既存の訳\noption.B=ベータ\n');
+    expect(output[sourcePath]).toEqual(strToU8(enLang));
+    expect(output[shaderPath]).toEqual(GLSL);
+  });
+
   it('falls back to source text on mid-way failure (intra-batch and across batches) without dropping keys', async () => {
     const enLang = [
       'option.EXISTING=Existing',
