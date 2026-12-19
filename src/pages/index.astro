@@ -15,17 +15,19 @@ const t = getTranslation(lang);
 		<ThemeToggle client:load label={t.themeToggleLabel} />
 	</div>
 
-	<main class="container">
+	<div class="container">
 		<header>
 			<div class="brand-name">{t.heading}</div>
 			<h1>{t.h1Title}</h1>
 			<p class="description">{t.description}</p>
 		</header>
 
-		<TranslatorApp client:load t={t} />
+		<main class="main-content">
+			<TranslatorApp client:load t={t} />
 
-		<IntroAccordion client:load t={t} />
+			<IntroAccordion client:idle t={t} />
+		</main>
 
 		<Footer t={t} />
-	</main>
+	</div>
 </Layout>
