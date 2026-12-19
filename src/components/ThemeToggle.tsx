@@ -32,6 +32,7 @@ export default function ThemeToggle({ label }: { label: string }) {
   return (
     <>
       <button
+        type="button"
         onClick={toggleTheme}
         className="icon-btn theme-toggle-btn"
         data-animated={animated ? 'true' : 'false'}

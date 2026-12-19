@@ -211,13 +211,6 @@ export default function DropZone({
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openPicker();
-    }
-  };
-
   return (
     <section
       ref={cardRef}
@@ -290,12 +283,8 @@ export default function DropZone({
           <div className="dropzone-wrapper">
             <div
               ref={dropzoneRef}
-              role="button"
-              tabIndex={disabled ? -1 : 0}
-              aria-label={t.dropzoneAriaLabel}
               className={`dropzone${isDragActive ? ' dragover' : ''}${error ? ' has-error animate-shake' : ''}`}
               onClick={openPicker}
-              onKeyDown={handleKeyDown}
               onDragOver={(e) => {
                 e.preventDefault();
                 if (!disabled) setLocalDragOver(true);
