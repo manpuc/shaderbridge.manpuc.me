@@ -238,11 +238,10 @@ export default function ReviewTable({
         </div>
 
         <div className="report-filter-bar">
-          <div className="report-filter-tabs" role="tablist">
+          <div className="report-filter-tabs" role="group">
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'all'}
+              aria-pressed={filter === 'all'}
               className={`report-filter-btn${filter === 'all' ? ' active' : ''}`}
               onClick={() => handleFilterChange('all')}
             >
@@ -250,8 +249,7 @@ export default function ReviewTable({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'untranslated'}
+              aria-pressed={filter === 'untranslated'}
               className={`report-filter-btn${filter === 'untranslated' ? ' active' : ''}`}
               onClick={() => handleFilterChange('untranslated')}
             >
@@ -259,8 +257,7 @@ export default function ReviewTable({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'warning'}
+              aria-pressed={filter === 'warning'}
               className={`report-filter-btn${filter === 'warning' ? ' active' : ''}`}
               onClick={() => handleFilterChange('warning')}
             >
@@ -268,8 +265,7 @@ export default function ReviewTable({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={filter === 'existing'}
+              aria-pressed={filter === 'existing'}
               className={`report-filter-btn${filter === 'existing' ? ' active' : ''}`}
               onClick={() => handleFilterChange('existing')}
             >
@@ -329,6 +325,7 @@ export default function ReviewTable({
                       className={`report-input review-textarea${entry.warnings.length > 0 ? ' invalid' : ''}`}
                       lang={pair.target}
                       aria-label={formatMessage(t.reviewEditAriaLabel, { key: entry.key })}
+                      aria-invalid={entry.warnings.length > 0 || undefined}
                       value={entry.translation}
                       onChange={(e) =>
                         onEdit(entry.key, e.target.value.replace(/\r\n|\r|\n/g, '\\n'))

@@ -42,9 +42,10 @@ export default function IntroAccordion({ t }: IntroAccordionProps) {
         className="intro-summary"
         onClick={toggle}
         aria-expanded={isOpen}
+        aria-controls="intro-accordion-panel"
       >
         <div className="intro-summary-content">
-          <Info size={18} className="intro-summary-icon" />
+          <Info size={18} className="intro-summary-icon" aria-hidden="true" />
           <span className="intro-summary-title">{t.introTitle}</span>
         </div>
         <div
@@ -56,7 +57,12 @@ export default function IntroAccordion({ t }: IntroAccordionProps) {
         </div>
       </button>
 
-      <div className="t-acc-panel" data-open={isOpen ? "true" : "false"}>
+      <div
+        id="intro-accordion-panel"
+        className="t-acc-panel"
+        data-open={isOpen ? "true" : "false"}
+        aria-hidden={!isOpen}
+      >
         <div className="t-acc-panel-inner">
           <div className="intro-content-body">
             <p className="intro-lead">{t.introDescription}</p>
@@ -64,7 +70,7 @@ export default function IntroAccordion({ t }: IntroAccordionProps) {
             <div className="intro-divider" role="separator" />
 
             <div className="features-section">
-              <h3 className="features-title">{t.introFeaturesTitle}</h3>
+              <h2 className="features-title">{t.introFeaturesTitle}</h2>
               <div className="features-grid">
                 <div className="feature-item">
                   <p>{t.introFeature1}</p>

@@ -130,7 +130,14 @@ export default function EnginePicker({
                           <span>{t.enginePrepareCancelButton}</span>
                         </button>
                       </div>
-                      <div className="dropzone-progress-bar" aria-hidden="true">
+                      <div
+                        className="dropzone-progress-bar"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={state.downloadProgress === null ? undefined : percent}
+                        aria-label={formatMessage(t.enginePreparingLabel, { percent })}
+                      >
                         {state.downloadProgress === null ? (
                           <div className="dropzone-progress-indeterminate" />
                         ) : (
