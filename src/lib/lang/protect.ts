@@ -76,7 +76,7 @@ export function validateTranslation(
   if (source.trim() !== '' && translated.trim() === '') warnings.push('empty-translation');
 
   const sourceNumbers = numbersIn(protectValue(source).text);
-  const translatedNumbers = numbersIn(translated);
+  const translatedNumbers = numbersIn(protectValue(translated).text);
   const remaining = [...translatedNumbers];
   for (const num of sourceNumbers) {
     const idx = remaining.indexOf(num);

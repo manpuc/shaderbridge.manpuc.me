@@ -8,7 +8,7 @@ describe('language pairs', () => {
   });
 
   it('derives file names and output suffix from the pair', () => {
-    const pair = getPair('en', 'ja');
+    const pair = getPair('en', 'ja')!;
     expect(pair.sourceFile).toBe('en_US.lang');
     expect(pair.targetFile).toBe('ja_JP.lang');
     expect(pair.outputSuffix).toBe('_ja');
@@ -24,5 +24,7 @@ describe('language pairs', () => {
     const pair = getPair('en', 'ja')!;
     expect(outputZipName('BSL_v10.zip', pair)).toBe('BSL_v10_ja.zip');
     expect(outputZipName('pack', pair)).toBe('pack_ja.zip');
+    expect(outputZipName('BSL.ZIP', pair)).toBe('BSL_ja.zip');
+    expect(outputZipName('my.zip.pack.zip', pair)).toBe('my.zip.pack_ja.zip');
   });
 });

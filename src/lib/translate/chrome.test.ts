@@ -169,4 +169,161 @@ describe('ChromeTranslatorEngine', () => {
     await expect(engine.translate(['after'], pair, () => {})).resolves.toEqual(['訳:after']);
     expect(create).toHaveBeenCalledTimes(2);
   });
+
+  it('treats malformed Translator global as browser-unsupported', async () => {
+    setGlobalTranslator({ availability: vi.fn(async () => 'available') });
+    const engine = createChromeTranslatorEngine();
+
+    await expect(engine.availability(pair)).resolves.toBe('unavailable');
+    await expect(engine.unavailableReason?.(pair)).resolves.toBe('browser-unsupported');
+    await expect(engine.prepare?.(pair)).rejects.toMatchObject({
+      name: 'ChromeTranslatorError',
+      code: 'browser-unsupported',
+    } satisfies Partial<ChromeTranslatorError>);
+    await expect(engine.translate(['Hello'], pair, () => {})).rejects.toMatchObject({
+      name: 'ChromeTranslatorError',
+      code: 'browser-unsupported',
+    } satisfies Partial<ChromeTranslatorError>);
+  });
+
+  it('handles availability rejections, unknown status, and clears download-failed when available', async () => {
+    const availability = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce('mystery-status')
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce('available');
+    const create = vi.fn(async () => {
+      throw new Error('network error');
+    });
+
+    setGlobalTranslator({ availability, create });
+    const engine = createChromeTranslatorEngine();
+
+    await expect(engine.availability(pair)).resolves.toBe('unavailable');
+    await expect(engine.availability(pair)).resolves.toBe('unavailable');
+    await expect(engine.unavailableReason?.(pair)).resolves.toBe('browser-unsupported');
+
+    await expect(engine.prepare?.(pair)).rejects.toMatchObject({ code: 'download-failed' });
+    await expect(engine.unavailableReason?.(pair)).resolves.toBe('download-failed');
+    // Once availability resolves 'available', download-failed is cleared
+    await expect(engine.unavailableReason?.(pair)).resolves.toBeNull();
+  });
+
+  it('returns empty results without creating translator and rejects pre-aborted signals', async () => {
+    delete (globalThis as Record<string, unknown>).Translator;
+    const engine = createChromeTranslatorEngine();
+
+    const progress: Array<[number, number]> = [];
+    await expect(engine.translate([], pair, (d, t) => progress.push([d, t]))).resolves.toEqual([]);
+    expect(progress).toEqual([[0, 0]]);
+
+    const create = vi.fn();
+    setGlobalTranslator({ availability: vi.fn(async () => 'available'), create });
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      engine.translate(['Hello'], pair, () => {}, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('isolates cached translators per language pair', async () => {
+    const frPair = {
+      source: 'en',
+      target: 'fr',
+      sourceFile: 'en_US.lang',
+      targetFile: 'fr_FR.lang',
+      outputSuffix: '_fr',
+      enabled: true,
+    };
+    const create = vi.fn(async (opts: { targetLanguage: string }) => ({
+      translate: async (text: string) => `${opts.targetLanguage}:${text}`,
+    }));
+    setGlobalTranslator({ availability: vi.fn(async () => 'available'), create });
+
+    const engine = createChromeTranslatorEngine();
+    await expect(engine.translate(['Hi'], pair, () => {})).resolves.toEqual(['ja:Hi']);
+    await expect(engine.translate(['Hi'], frPair, () => {})).resolves.toEqual(['fr:Hi']);
+    await expect(engine.translate(['Again'], pair, () => {})).resolves.toEqual(['ja:Again']);
+    await expect(engine.translate(['Again'], frPair, () => {})).resolves.toEqual(['fr:Again']);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('computes and clamps downloadprogress ratio when total is omitted or zero', async () => {
+    const create = vi.fn(
+      async (opts: { monitor?: (m: EventTarget) => void }) => {
+        const monitor = new EventTarget();
+        opts.monitor?.(monitor);
+        monitor.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded: 0.5 }));
+        monitor.dispatchEvent(
+          Object.assign(new Event('downloadprogress'), { loaded: 0.5, total: 0 }),
+        );
+        monitor.dispatchEvent(
+          Object.assign(new Event('downloadprogress'), { loaded: 1.5, total: 1 }),
+        );
+        monitor.dispatchEvent(
+          Object.assign(new Event('downloadprogress'), { loaded: -0.2, total: 1 }),
+        );
+        return { translate: async (t: string) => t };
+      },
+    );
+    setGlobalTranslator({ availability: vi.fn(async () => 'downloadable'), create });
+
+    const engine = createChromeTranslatorEngine();
+    const ratios: number[] = [];
+    await engine.prepare?.(pair, (ratio) => ratios.push(ratio));
+    expect(ratios).toEqual([0.5, 0.5, 1, 0]);
+  });
+
+  it('destroys instance and skips download-failed when aborted during create()', async () => {
+    const controller = new AbortController();
+    const destroy = vi.fn();
+    const create = vi.fn(async () => {
+      controller.abort();
+      return { translate: async (t: string) => t, destroy };
+    });
+    setGlobalTranslator({ availability: vi.fn(async () => 'downloadable'), create });
+
+    const engine = createChromeTranslatorEngine();
+    await expect(engine.prepare?.(pair, undefined, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(destroy).toHaveBeenCalledTimes(1);
+    await expect(engine.unavailableReason?.(pair)).resolves.toBeNull();
+  });
+
+  it('keeps cached translator on non-creation abort or non-abort translate error', async () => {
+    let shouldFail = false;
+    const translate = vi.fn(async (text: string) => {
+      if (shouldFail) throw new Error('transient failure');
+      return `訳:${text}`;
+    });
+    const create = vi.fn(async () => ({ translate }));
+    setGlobalTranslator({ availability: vi.fn(async () => 'available'), create });
+
+    const engine = createChromeTranslatorEngine();
+    await engine.prepare?.(pair);
+
+    // Abort during translate() with a different signal must not evict cached instance.
+    const controller = new AbortController();
+    translate.mockImplementationOnce(async () => {
+      controller.abort();
+      return 'ignored';
+    });
+    await expect(
+      engine.translate(['One'], pair, () => {}, { signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    // Non-abort error from translate() propagates without evicting cache.
+    shouldFail = true;
+    await expect(engine.translate(['Two'], pair, () => {})).rejects.toThrow('transient failure');
+
+    // Subsequent call reuses the same cached translator instance.
+    shouldFail = false;
+    await expect(engine.translate(['Three'], pair, () => {})).resolves.toEqual(['訳:Three']);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
 });

@@ -45,4 +45,39 @@ describe('line-preserving lang parser', () => {
     expect(serializeLang(parseLang(content))).toBe(content);
     expect([...langEntries(parseLang(content)).keys()]).toEqual(['option.A']);
   });
+
+  it('handles empty input and whitespace/comment-only content', () => {
+    expect(langEntries(parseLang('')).size).toBe(0);
+    expect(serializeLang(parseLang(''))).toBe('');
+
+    const commentsOnly = '# header\n   \n  # indented comment\n';
+    expect(langEntries(parseLang(commentsOnly)).size).toBe(0);
+    expect(serializeLang(parseLang(commentsOnly))).toBe(commentsOnly);
+  });
+
+  it('preserves absence of a trailing newline', () => {
+    const content = 'option.A=Alpha\noption.B=Beta';
+    const doc = parseLang(content);
+    expect(doc.trailingNewline).toBe(false);
+    expect(serializeLang(doc)).toBe(content);
+  });
+
+  it('handles empty/whitespace values and rejects malformed = lines as raw', () => {
+    const content = [
+      'option.EMPTY=',
+      'option.EMPTY_NOTE=\t# note',
+      'option.SPACE=   ',
+      '=missing-key',
+      '   =blank-key',
+      '',
+    ].join('\n');
+    const doc = parseLang(content);
+    const entries = langEntries(doc);
+    expect([...entries.entries()]).toEqual([
+      ['option.EMPTY', ''],
+      ['option.EMPTY_NOTE', ''],
+      ['option.SPACE', '   '],
+    ]);
+    expect(serializeLang(doc)).toBe(content);
+  });
 });

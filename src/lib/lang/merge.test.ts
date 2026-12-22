@@ -36,4 +36,34 @@ describe('existing-translation merge', () => {
     const merged = mergeTranslations(parseLang(SOURCE), null, new Map([['option.Z', 'ゼータ']]));
     expect(merged.has('option.Z')).toBe(false);
   });
+
+  it('ignores extra keys in existing translations so output matches source keys', () => {
+    const existingWithExtra = ['option.B=ベータ', 'option.EXTRA=余分', ''].join('\n');
+    const source = parseLang(SOURCE);
+    const existing = parseLang(existingWithExtra);
+
+    expect(missingKeys(source, existing)).toEqual(['option.A', 'option.C']);
+    const merged = mergeTranslations(source, existing, new Map([['option.A', 'アルファ']]));
+    expect(merged.has('option.EXTRA')).toBe(false);
+    expect([...merged.keys()]).toEqual(['option.A', 'option.B', 'option.C']);
+  });
+
+  it('handles empty source and preserves empty-string existing translations', () => {
+    const emptySource = parseLang('');
+    const existing = parseLang(EXISTING);
+    expect(missingKeys(emptySource, existing)).toEqual([]);
+    expect(mergeTranslations(emptySource, existing, new Map([['option.A', 'アルファ']])).size).toBe(
+      0,
+    );
+
+    const existingEmpty = parseLang('option.B=\n');
+    const source = parseLang(SOURCE);
+    expect(missingKeys(source, existingEmpty)).toEqual(['option.A', 'option.C']);
+    const merged = mergeTranslations(
+      source,
+      existingEmpty,
+      new Map([['option.B', '上書きされない']]),
+    );
+    expect(merged.get('option.B')).toBe('');
+  });
 });
