@@ -140,6 +140,7 @@ src/
       DropZone.tsx            # PackBridge の DropZone を土台に改修
       EnginePicker.tsx        # エンジン選択と availability 表示
       ReviewTable.tsx         # 確認・編集画面
+      TranslatorApp.tsx       # 状態管理と画面遷移
   hooks/useFileDrop.ts        # 流用
   lib/
     i18n/config.ts            # 対応言語の定数と型（PackBridge 構造）
@@ -149,15 +150,16 @@ src/
     lang/pairs.ts             # 翻訳言語ペア定義表（V1 は英→日のみ有効化）
     lang/parse.ts             # 行保持パーサとシリアライザ
     lang/protect.ts           # 書式コード等の保護・復元と警告判定
-    translate/engine.ts       # TranslationEngine インターフェース
+    lang/merge.ts             # 既存訳マージと未訳キー抽出
+    translate/engine.ts       # TranslationEngine インターフェースと未実装スタブ
     translate/chrome.ts       # Chrome Translator 実装
-    translate/worker-client.ts
-    translate/translate.worker.ts  # Transformers.js 実装
+    translate/flow.ts         # 翻訳フロー制御（読込→翻訳→編集→出力）
     pack/zip.ts               # fflate による読み書き
+    **/*.test.ts              # Vitest 単体テスト（各モジュールと co-locate）
   pages/index.astro           # 日本語のみ（V1）
   styles/global.css           # PackBridge から流用
-tests/                        # Vitest（lib 配下に co-locate でも可、PackBridge の慣例に従う）
 ```
+※ `translate/worker-client.ts` / `translate/translate.worker.ts`（Transformers.js 実装）は V1 では未実装（セクション11参照）。
 
 ## 6. Code Style
 

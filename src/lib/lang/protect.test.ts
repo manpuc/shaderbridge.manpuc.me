@@ -48,4 +48,67 @@ describe('value protection', () => {
     expect(validateTranslation('Bloom', '', true)).toContain('empty-translation');
     expect(validateTranslation('Bloom', 'ブルーム', false)).toContain('restore-failed');
   });
+
+  it('handles empty and whitespace-only values without false warnings', () => {
+    expect(protectValue('')).toEqual({ text: '', tokens: [] });
+    expect(protectValue('   ')).toEqual({ text: '   ', tokens: [] });
+    expect(restoreValue('', [])).toEqual({ text: '', ok: true, missing: [] });
+    expect(validateTranslation('', '', true)).toEqual([]);
+    expect(validateTranslation('   ', '   ', true)).toEqual([]);
+    expect(validateTranslation('Bloom', '   \t ', true)).toEqual(['empty-translation']);
+  });
+
+  it('round-trips more than 26 protected tokens using multi-letter base-26 suffixes', () => {
+    const codes = Array.from({ length: 28 }, (_, i) => `§${(i % 10).toString()}`);
+    const source = codes.map((code, i) => `${code}Item${i}`).join(' ');
+    const { text, tokens } = protectValue(source);
+    expect(tokens).toHaveLength(28);
+    expect(text).toContain('[[PROTECT_Z]]');
+    expect(text).toContain('[[PROTECT_AA]]');
+    expect(text).toContain('[[PROTECT_AB]]');
+
+    const restored = restoreValue(text, tokens);
+    expect(restored.ok).toBe(true);
+    expect(restored.missing).toEqual([]);
+    expect(restored.text).toBe(source);
+  });
+
+  it('round-trips emoji, multiple literal \\n, and URL with query and $1 replacement chars', () => {
+    const source = '§a✨ Sun ☀\\nSee https://example.com/?a=1&b=$1 \\nEnd';
+    const { text, tokens } = protectValue(source);
+    const dummyTranslated = text.replace('Sun', '太陽').replace('See', '参照').replace('End', '終了');
+    const restored = restoreValue(dummyTranslated, tokens);
+    expect(restored.ok).toBe(true);
+    expect(restored.text).toBe('§a✨ 太陽 ☀\\n参照 https://example.com/?a=1&b=$1 \\n終了');
+    expect(validateTranslation(source, restored.text, restored.ok)).toEqual([]);
+  });
+
+  it('keeps unknown out-of-range placeholders literal and marks original token missing', () => {
+    const { tokens } = protectValue('§cOff');
+    const restored = restoreValue('[[PROTECT_Z]]オフ', tokens);
+    expect(restored.ok).toBe(false);
+    expect(restored.text).toBe('[[PROTECT_Z]]オフ');
+    expect(restored.missing).toEqual(['§c']);
+  });
+
+  it('validates duplicate counts and decimal numbers accurately', () => {
+    expect(validateTranslation('16x16', '16', true)).toContain('missing-number');
+    expect(validateTranslation('16x16', '16×16', true)).toEqual([]);
+    expect(validateTranslation('0.5 to 1.25', '0.5 から 1.25', true)).toEqual([]);
+    expect(validateTranslation('0.5 to 1.25', '0.5 から 1.2', true)).toContain('missing-number');
+  });
+
+  it('ignores digits inside protected format codes and URLs when checking missing numbers', () => {
+    expect(validateTranslation('§4Warning: 4 blocks', '§4警告: ブロック', true)).toContain(
+      'missing-number',
+    );
+    expect(
+      validateTranslation(
+        'See https://example.com/v2 for 2 options',
+        'オプションは https://example.com/v2 を参照',
+        true,
+      ),
+    ).toContain('missing-number');
+    expect(validateTranslation('§4Warning: 4 blocks', '§4警告: 4 ブロック', true)).toEqual([]);
+  });
 });

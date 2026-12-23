@@ -152,7 +152,7 @@ export async function translateLoadedPack(
         // skipping MT avoids stripping or corrupting literal tokens. Author
         // credits are skipped for the same reason (see CREDIT_KEY_PATTERN).
         if (
-          source === '' ||
+          source.trim() === '' ||
           PLACEHOLDER_ONLY_PATTERN.test(prot.text) ||
           CREDIT_KEY_PATTERN.test(key)
         ) {

@@ -473,4 +473,247 @@ describe('translation flow control', () => {
     expect(stubResult.errorCode).toBe('not-implemented');
     expect(stubResult.entries[0].translation).toBe('Alpha');
   });
+
+  it('skips empty, whitespace-only, and placeholder-only entries without invoking engine', async () => {
+    const enLang = [
+      'option.EMPTY=',
+      'option.SPACE=   ',
+      'option.CODES=§a§l',
+      'option.URL=  https://example.com  ',
+      'option.NL=\\n',
+      '',
+    ].join('\n');
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const translateSpy = vi.fn();
+    const progress: Array<[number, number]> = [];
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      translate: translateSpy,
+    };
+
+    const result = await runTranslationFlow(inputZip, 'SkipOnly.zip', pair, engine, {
+      onProgress: (done, total) => progress.push([done, total]),
+    });
+
+    expect(translateSpy).not.toHaveBeenCalled();
+    expect(progress).toEqual([[5, 5]]);
+    expect(result.status).toBe('completed');
+    expect(result.translatedCount).toBe(5);
+    expect(result.untranslatedCount).toBe(0);
+    expect(result.entries.map((e) => [e.key, e.translation, e.warnings])).toEqual([
+      ['option.EMPTY', '', []],
+      ['option.SPACE', '   ', []],
+      ['option.CODES', '§a§l', []],
+      ['option.URL', '  https://example.com  ', []],
+      ['option.NL', '\\n', []],
+    ]);
+  });
+
+  it('translates across multiple batches with skipped entries and reports cumulative progress', async () => {
+    const enLang = [
+      'option.EMPTY=',
+      'option.ONE=One',
+      'option.TWO=Two',
+      'option.THREE=Three',
+      'option.FOUR=Four',
+      'option.FIVE=Five',
+      '',
+    ].join('\n');
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const batchSizes: number[] = [];
+    const progress: Array<[number, number]> = [];
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate(texts, _pair, onProgress, options) {
+        batchSizes.push(texts.length);
+        const out = texts.map((t) => `訳:${t}`);
+        for (let i = 0; i < out.length; i++) {
+          options?.onItem?.(i, out[i]);
+          onProgress(i + 1, texts.length);
+        }
+        return out;
+      },
+    };
+
+    const result = await runTranslationFlow(inputZip, 'MultiBatch.zip', pair, engine, {
+      batchSize: 2,
+      onProgress: (done, total) => progress.push([done, total]),
+    });
+
+    expect(batchSizes).toEqual([2, 2, 1]);
+    expect(progress).toEqual([
+      [2, 6],
+      [3, 6],
+      [4, 6],
+      [5, 6],
+      [6, 6],
+    ]);
+    expect(result.status).toBe('completed');
+    expect(result.translatedCount).toBe(6);
+    expect(result.untranslatedCount).toBe(0);
+    expect(result.entries.every((e) => e.status === 'translated')).toBe(true);
+  });
+
+  it('stops cleanly between batches when AbortSignal fires after batch 1 completes', async () => {
+    const enLang = ['option.ONE=One', 'option.TWO=Two', 'option.THREE=Three', ''].join('\n');
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const controller = new AbortController();
+    const translate = vi.fn(async (texts: string[]) => {
+      controller.abort();
+      return texts.map((t) => `訳:${t}`);
+    });
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      translate,
+    };
+
+    const result = await runTranslationFlow(inputZip, 'InterBatchAbort.zip', pair, engine, {
+      batchSize: 2,
+      signal: controller.signal,
+    });
+
+    expect(translate).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe('cancelled');
+    expect(result.translatedCount).toBe(2);
+    expect(result.untranslatedCount).toBe(1);
+    expect(result.entries.map((e) => [e.key, e.status, e.translation])).toEqual([
+      ['option.ONE', 'translated', '訳:One'],
+      ['option.TWO', 'translated', '訳:Two'],
+      ['option.THREE', 'untranslated', 'Three'],
+    ]);
+  });
+
+  it('detects warnings on existing entries with duplicate missing tokens and recalculates on edit', async () => {
+    const enLang = [
+      'option.DUP=§aOne §aTwo',
+      'option.NUM=§4Warning: 4 blocks',
+      'option.EMPTY=Bloom',
+      '',
+    ].join('\n');
+    const jaLang = [
+      'option.DUP=§a一つ',
+      'option.NUM=§4警告: ブロック',
+      'option.EMPTY=',
+      '',
+    ].join('\n');
+    const inputZip = makeZip({
+      'shaders/lang/en_US.lang': enLang,
+      'shaders/lang/ja_JP.lang': jaLang,
+    });
+    const translateSpy = vi.fn();
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      translate: translateSpy,
+    };
+
+    const result = await runTranslationFlow(inputZip, 'ExistingWarn.zip', pair, engine);
+    expect(translateSpy).not.toHaveBeenCalled();
+
+    const dup = result.entries.find((e) => e.key === 'option.DUP')!;
+    expect(dup.warnings).toContain('restore-failed');
+    expect(dup.missingTokens).toEqual(['§a']);
+
+    const fixedDup = updateReviewEntry(dup, '§a一つ §a二つ');
+    expect(fixedDup.warnings).toEqual([]);
+    expect(fixedDup.missingTokens).toEqual([]);
+
+    const num = result.entries.find((e) => e.key === 'option.NUM')!;
+    expect(num.warnings).toEqual(['missing-number']);
+
+    const empty = result.entries.find((e) => e.key === 'option.EMPTY')!;
+    expect(empty.warnings).toEqual(['empty-translation']);
+  });
+
+  it('preserves comment-only lang files with zero entries without invoking engine', async () => {
+    const enLang = '# Comment only\n\n# Another note\n';
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const translateSpy = vi.fn();
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      translate: translateSpy,
+    };
+
+    const result = await runTranslationFlow(inputZip, 'Empty.zip', pair, engine);
+    expect(translateSpy).not.toHaveBeenCalled();
+    expect(result.status).toBe('completed');
+    expect(result.entries).toEqual([]);
+    expect(buildOutputLang(result.loaded, result.entries)).toBe(enLang);
+  });
+
+  it('normalizes unknown/non-Error rejections, forwards onDownloadProgress, and preserves specific error codes', async () => {
+    const enLang = 'option.A=Alpha\n';
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+
+    const downloadEvents: number[] = [];
+    const rawThrowEngine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'downloadable',
+      async translate(_texts, _pair, _onProgress, options) {
+        options?.onDownloadProgress?.(0.5);
+        throw 'raw error';
+      },
+    };
+    const rawResult = await runTranslationFlow(inputZip, 'Raw.zip', pair, rawThrowEngine, {
+      onDownloadProgress: (ratio) => downloadEvents.push(ratio),
+    });
+    expect(downloadEvents).toEqual([0.5]);
+    expect(rawResult.status).toBe('partial-error');
+    expect(rawResult.errorCode).toBe('translation-failed');
+    expect(rawResult.errorMessage).toBe('raw error');
+
+    const unknownCodeEngine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate() {
+        throw Object.assign(new Error('weird'), { code: 'not-a-real-code' });
+      },
+    };
+    const unknownResult = await runTranslationFlow(inputZip, 'Unknown.zip', pair, unknownCodeEngine);
+    expect(unknownResult.errorCode).toBe('translation-failed');
+
+    for (const code of ['browser-unsupported', 'pair-unsupported'] as const) {
+      const codedEngine: TranslationEngine = {
+        id: 'chrome-translator',
+        availability: async () => 'unavailable',
+        async translate() {
+          throw new ChromeTranslatorError(code, code);
+        },
+      };
+      const res = await runTranslationFlow(inputZip, `${code}.zip`, pair, codedEngine);
+      expect(res.status).toBe('partial-error');
+      expect(res.errorCode).toBe(code);
+    }
+  });
+
+  it('ignores extra engine items and maps duplicate source strings back to their own keys', async () => {
+    const enLang = [
+      'option.A=§a✨ Glow\\nLine',
+      'option.B=§a✨ Glow\\nLine',
+      '',
+    ].join('\n');
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const received: string[] = [];
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate(texts) {
+        received.push(...texts);
+        return [...texts.map((t) => t.replace('Glow', '発光').replace('Line', '行')), 'extra-ignored'];
+      },
+    };
+
+    const result = await runTranslationFlow(inputZip, 'Dup.zip', pair, engine);
+    expect(received).toHaveLength(2);
+    expect(result.status).toBe('completed');
+    expect(result.translatedCount).toBe(2);
+    expect(result.entries.map((e) => [e.key, e.translation, e.warnings])).toEqual([
+      ['option.A', '§a✨ 発光\\n行', []],
+      ['option.B', '§a✨ 発光\\n行', []],
+    ]);
+  });
 });
