@@ -716,4 +716,122 @@ describe('translation flow control', () => {
       ['option.B', '§a✨ 発光\\n行', []],
     ]);
   });
+
+  it('passes top-level ABOUT.* keys through untranslated, translates ABOUT_ME.*, and clamps batchSize <= 0 to 1', async () => {
+    const enLang = [
+      'ABOUT.author=Capt Tatsu',
+      'option.ABOUT_ME.comment=About me',
+      'option.SECOND=Second item',
+      '',
+    ].join('\n');
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const batchSizes: number[] = [];
+    const received: string[] = [];
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate(texts) {
+        batchSizes.push(texts.length);
+        received.push(...texts);
+        return texts.map((t) => `訳:${t}`);
+      },
+    };
+
+    const result = await runTranslationFlow(inputZip, 'About.zip', pair, engine, { batchSize: 0 });
+    expect(batchSizes).toEqual([1, 1]);
+    expect(received).toEqual(['About me', 'Second item']);
+    expect(result.entries.map((e) => [e.key, e.translation])).toEqual([
+      ['ABOUT.author', 'Capt Tatsu'],
+      ['option.ABOUT_ME.comment', '訳:About me'],
+      ['option.SECOND', '訳:Second item'],
+    ]);
+  });
+
+  it('deduplicates items reported via both onItem and resolved array and treats engine AbortError without signal as cancelled', async () => {
+    const enLang = 'option.A=Alpha\noption.B=Beta\n';
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate(texts, _pair, _onProgress, options) {
+        options?.onItem?.(0, '最初の訳');
+        if (texts.length === 2) {
+          options?.onItem?.(0, '無視される重複');
+          options?.onItem?.(1, '二番目の訳');
+        }
+        return ['上書きされない訳', '上書きされない訳2'];
+      },
+    };
+
+    const dedupResult = await runTranslationFlow(inputZip, 'Dedup.zip', pair, engine);
+    expect(dedupResult.status).toBe('completed');
+    expect(dedupResult.translatedCount).toBe(2);
+    expect(dedupResult.entries.map((e) => e.translation)).toEqual(['最初の訳', '二番目の訳']);
+
+    const abortEngine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate() {
+        throw Object.assign(new Error('internal abort'), { name: 'AbortError' });
+      },
+    };
+    const abortResult = await runTranslationFlow(inputZip, 'AbortNoSignal.zip', pair, abortEngine);
+    expect(abortResult.status).toBe('cancelled');
+    expect(abortResult.errorCode).toBeUndefined();
+    expect(abortResult.untranslatedCount).toBe(2);
+  });
+
+  it('preserves source BOM, CRLF, and trailing comments in buildOutputPack even when existing ja_JP.lang uses LF', async () => {
+    const enLang =
+      '\uFEFF# Header\r\noption.EXISTING=Old\t# keep me\r\noption.NEW=New\t# keep new\r\n';
+    const jaLang = 'option.EXISTING=既存訳\n';
+    const inputZip = makeZip({
+      'shaders/lang/en_US.lang': enLang,
+      'shaders/lang/ja_JP.lang': jaLang,
+    });
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate() {
+        return ['新規訳'];
+      },
+    };
+
+    const result = await runTranslationFlow(inputZip, 'WinPack.zip', pair, engine);
+    const outPack = buildOutputPack(result.loaded, result.entries);
+    expect(outPack.langContent).toBe(
+      '\uFEFF# Header\r\noption.EXISTING=既存訳\t# keep me\r\noption.NEW=新規訳\t# keep new\r\n',
+    );
+    const unzipped = unzipSync(outPack.data);
+    expect(unzipped['shaders/lang/ja_JP.lang']).toEqual(strToU8(outPack.langContent));
+  });
+
+  it('keeps updateReviewEntry immutable and falls back to source text in buildOutputLang when entries omit a key', async () => {
+    const enLang = 'option.A=§aPower 10\noption.B=Shadow\n';
+    const inputZip = makeZip({ 'shaders/lang/en_US.lang': enLang });
+    const loaded = loadPackForTranslation(inputZip, 'Edit.zip', pair);
+    const engine: TranslationEngine = {
+      id: 'chrome-translator',
+      availability: async () => 'available',
+      async translate() {
+        return ['[[PROTECT_A]]パワー 10', '影'];
+      },
+    };
+
+    const result = await translateLoadedPack(loaded, engine);
+    const original = result.entries[0];
+    const broken = updateReviewEntry(original, 'パワー');
+    expect(broken).not.toBe(original);
+    expect(original.translation).toBe('§aパワー 10');
+    expect(original.warnings).toEqual([]);
+    expect(broken.warnings).toEqual(['restore-failed', 'missing-number']);
+    expect(broken.missingTokens).toEqual(['§a']);
+
+    const fixed = updateReviewEntry(broken, '§aパワー 10');
+    expect(fixed.warnings).toEqual([]);
+    expect(fixed.missingTokens).toEqual([]);
+
+    const partialLang = buildOutputLang(loaded, [fixed]);
+    expect(partialLang).toBe('option.A=§aパワー 10\noption.B=Shadow\n');
+  });
 });

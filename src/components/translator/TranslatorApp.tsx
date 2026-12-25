@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Languages, Play, X } from 'lucide-react';
 import { formatMessage, type Translation } from '@/lib/i18n';
 import { LANGUAGE_PAIRS, outputZipName, type ResolvedPair } from '@/lib/lang/pairs';

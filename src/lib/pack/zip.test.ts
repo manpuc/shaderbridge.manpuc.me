@@ -122,4 +122,60 @@ describe('pack zip io', () => {
     ]);
     expect(strFromU8(out['shaders/lang/ja_JP.lang'])).toBe('option.A=新訳\n');
   });
+
+  it('rejects case-insensitive __macosx, mid-path dot, and empty segments when no valid source exists', () => {
+    const invalidZip = makeZip({
+      '__macosx/shaders/lang/en_US.lang': 'option.BAD=1\n',
+      'shaders/./lang/en_US.lang': 'option.BAD=2\n',
+      'shaders//lang/en_US.lang': 'option.BAD=3\n',
+    });
+    try {
+      readPack(invalidZip, pair);
+      expect.unreachable('expected PackReadError');
+    } catch (err) {
+      expect(err).toBeInstanceOf(PackReadError);
+      expect((err as PackReadError).code).toBe('missing-source-lang');
+    }
+  });
+
+  it('detects depth-2 wrapped packs and mixed-case directory paths and writes canonical target filename', () => {
+    const depth2Zip = makeZip({
+      'a/b/shaders/lang/en_US.lang': 'option.A=Alpha\n',
+      'a/b/shaders/x.glsl': GLSL,
+    });
+    const depth2Pack = readPack(depth2Zip, pair);
+    expect(depth2Pack.prefix).toBe('a/b/');
+    expect(depth2Pack.targetPath).toBe('a/b/shaders/lang/ja_JP.lang');
+    const depth2Out = unzipSync(writePack(depth2Pack, 'option.A=アルファ\n'));
+    expect(strFromU8(depth2Out['a/b/shaders/lang/ja_JP.lang'])).toBe('option.A=アルファ\n');
+    expect(depth2Out['a/b/shaders/x.glsl']).toEqual(GLSL);
+
+    const mixedCaseZip = makeZip({
+      'MyPack/Shaders/Lang/EN_us.lang': 'option.A=Alpha\n',
+    });
+    const mixedPack = readPack(mixedCaseZip, pair);
+    expect(mixedPack.prefix).toBe('MyPack/');
+    expect(mixedPack.sourcePath).toBe('MyPack/Shaders/Lang/EN_us.lang');
+    expect(mixedPack.targetPath).toBe('MyPack/shaders/lang/ja_JP.lang');
+    const mixedOut = unzipSync(writePack(mixedPack, 'option.A=アルファ\n'));
+    expect(strFromU8(mixedOut['MyPack/shaders/lang/ja_JP.lang'])).toBe('option.A=アルファ\n');
+  });
+
+  it('replaces a ./-prefixed existing target without duplicates and does not mutate pack.files', () => {
+    const input = makeZip({
+      'shaders/lang/en_US.lang': 'option.A=Alpha\n',
+      './shaders/lang/ja_JP.lang': 'option.A=旧訳\n',
+    });
+    const pack = readPack(input, pair);
+    expect(pack.existingTarget).toBe('option.A=旧訳\n');
+    const originalKeys = Object.keys(pack.files).sort();
+
+    const out = unzipSync(writePack(pack, 'option.A=新訳\n'));
+    expect(Object.keys(out).sort()).toEqual([
+      'shaders/lang/en_US.lang',
+      'shaders/lang/ja_JP.lang',
+    ]);
+    expect(strFromU8(out['shaders/lang/ja_JP.lang'])).toBe('option.A=新訳\n');
+    expect(Object.keys(pack.files).sort()).toEqual(originalKeys);
+  });
 });
