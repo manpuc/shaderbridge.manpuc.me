@@ -326,4 +326,91 @@ describe('ChromeTranslatorEngine', () => {
     await expect(engine.translate(['Three'], pair, () => {})).resolves.toEqual(['訳:Three']);
     expect(create).toHaveBeenCalledTimes(1);
   });
+
+  it('clears download-failed when availability returns available and reports null reason for downloadable/downloading', async () => {
+    const availability = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce('downloadable')
+      .mockResolvedValueOnce('downloading')
+      .mockResolvedValueOnce('available')
+      .mockResolvedValueOnce('downloadable');
+    const create = vi.fn(async () => {
+      throw new Error('network error');
+    });
+
+    setGlobalTranslator({ availability, create });
+    const engine = createChromeTranslatorEngine();
+
+    await expect(engine.unavailableReason?.(pair)).resolves.toBeNull();
+    await expect(engine.unavailableReason?.(pair)).resolves.toBeNull();
+
+    await expect(engine.prepare?.(pair)).rejects.toMatchObject({ code: 'download-failed' });
+    await expect(engine.availability(pair)).resolves.toBe('available');
+    await expect(engine.unavailableReason?.(pair)).resolves.toBeNull();
+  });
+
+  it('rejects pre-aborted prepare without create, wraps non-Error create failures, and skips download-failed on AbortError', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const create = vi.fn();
+    setGlobalTranslator({ availability: vi.fn(async () => 'downloadable'), create });
+
+    const engine = createChromeTranslatorEngine();
+    await expect(engine.prepare?.(pair, undefined, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(create).not.toHaveBeenCalled();
+
+    create.mockRejectedValueOnce(
+      Object.assign(new Error('cancelled by browser'), { name: 'AbortError' }),
+    );
+    await expect(engine.prepare?.(pair)).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(engine.unavailableReason?.(pair)).resolves.toBeNull();
+
+    create.mockRejectedValueOnce('raw create error');
+    await expect(engine.prepare?.(pair)).rejects.toMatchObject({
+      name: 'ChromeTranslatorError',
+      code: 'download-failed',
+      message: 'raw create error',
+    });
+    await expect(engine.unavailableReason?.(pair)).resolves.toBe('download-failed');
+  });
+
+  it('forwards signal only when provided, defaults non-numeric downloadprogress fields to 0, and evicts on thrown AbortError under creation signal', async () => {
+    const translate = vi.fn(async (text: string) => `訳:${text}`);
+    const create = vi.fn(async (opts: { monitor?: (m: EventTarget) => void }) => {
+      const monitor = new EventTarget();
+      opts.monitor?.(monitor);
+      monitor.dispatchEvent(new Event('downloadprogress'));
+      monitor.dispatchEvent(
+        Object.assign(new Event('downloadprogress'), { loaded: 'bad', total: 'bad' }),
+      );
+      return { translate };
+    });
+    setGlobalTranslator({ availability: vi.fn(async () => 'downloadable'), create });
+
+    const engine = createChromeTranslatorEngine();
+    const ratios: number[] = [];
+    const creationController = new AbortController();
+
+    await engine.translate(['First'], pair, () => {}, {
+      signal: creationController.signal,
+      onDownloadProgress: (ratio) => ratios.push(ratio),
+    });
+    expect(ratios).toEqual([0, 0]);
+    expect(translate).toHaveBeenLastCalledWith('First', { signal: creationController.signal });
+
+    await engine.translate(['Second'], pair, () => {});
+    expect(translate).toHaveBeenLastCalledWith('Second', undefined);
+
+    translate.mockRejectedValueOnce(
+      Object.assign(new Error('aborted internally'), { name: 'AbortError' }),
+    );
+    await expect(
+      engine.translate(['Third'], pair, () => {}, { signal: creationController.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    await expect(engine.translate(['Fourth'], pair, () => {})).resolves.toEqual(['訳:Fourth']);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
 });

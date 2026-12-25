@@ -111,4 +111,32 @@ describe('value protection', () => {
     ).toContain('missing-number');
     expect(validateTranslation('§4Warning: 4 blocks', '§4警告: 4 ブロック', true)).toEqual([]);
   });
+
+  it('restores reordered/duplicated placeholders, protects http:// URLs, and leaves dangling § literal', () => {
+    const httpSource = '§aFirst §bSecond http://example.com/path trailing §';
+    const { text, tokens } = protectValue(httpSource);
+    expect(text).not.toContain('http://');
+    expect(text.endsWith('trailing §')).toBe(true);
+    expect(tokens).toEqual(['§a', '§b', 'http://example.com/path']);
+
+    const reordered = '[[PROTECT_B]]二番目 [[PROTECT_A]]最初 [[PROTECT_A]]再表示 [[PROTECT_C]] 末尾 §';
+    const restored = restoreValue(reordered, tokens);
+    expect(restored.ok).toBe(true);
+    expect(restored.missing).toEqual([]);
+    expect(restored.text).toBe('§b二番目 §a最初 §a再表示 http://example.com/path 末尾 §');
+  });
+
+  it('reports restore-failed, empty-translation, and missing-number simultaneously', () => {
+    expect(validateTranslation('§aLevel 10', '', false)).toEqual([
+      'restore-failed',
+      'empty-translation',
+      'missing-number',
+    ]);
+  });
+
+  it('accepts reordered numbers and extra numbers introduced in translations', () => {
+    expect(validateTranslation('16 to 32 chunks', '32 から 16 チャンク（推奨 24）', true)).toEqual(
+      [],
+    );
+  });
 });

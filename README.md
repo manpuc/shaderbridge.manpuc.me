@@ -11,7 +11,7 @@ Minecraft Java 版シェーダーパックの `.zip` をブラウザ内で読み
 
 - **利用環境**: ブラウザ組み込み Chrome Translator API 対応ブラウザ（デスクトップ版 Chrome 138+ / Edge 148+）
   - Transformers.js エンジンは V1 では未実装スタブ（利用不可表示）です。検証結果は [`tasks/spike-transformers.md`](tasks/spike-transformers.md) を参照してください。
-- **開発環境**: Node.js と `pnpm`（`packageManager: pnpm@10.32.1`）
+- **開発環境**: Node.js 22.23.4 以上と `pnpm`（`packageManager: pnpm@10.32.1`）
   - このリポジトリでは `pnpm` のみを使用します（`npm` / `yarn` は使用しません）。
 
 ## 使い方

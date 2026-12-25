@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronDown, Info } from 'lucide-react';
 import type { Translation } from '@/lib/i18n';
 
