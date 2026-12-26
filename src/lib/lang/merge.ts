@@ -17,8 +17,10 @@ export function mergeTranslations(
   const existingEntries = existing ? langEntries(existing) : new Map<string, string>();
   const merged = new Map<string, string>();
   for (const [key, sourceValue] of sourceEntries) {
-    if (existingEntries.has(key)) merged.set(key, existingEntries.get(key)!);
-    else if (newTranslations.has(key)) merged.set(key, newTranslations.get(key)!);
+    const existingValue = existingEntries.get(key);
+    const newValue = newTranslations.get(key);
+    if (existingValue !== undefined) merged.set(key, existingValue);
+    else if (newValue !== undefined) merged.set(key, newValue);
     else merged.set(key, sourceValue);
   }
   return merged;

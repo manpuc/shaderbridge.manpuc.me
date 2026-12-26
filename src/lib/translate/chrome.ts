@@ -55,7 +55,7 @@ export class ChromeTranslatorError extends Error {
 
 function getTranslatorApi(): ChromeTranslatorStatic | null {
   if (typeof globalThis === 'undefined') return null;
-  const candidate = (globalThis as Record<string, unknown>).Translator as
+  const candidate = (globalThis as Record<string, unknown>)['Translator'] as
     | Partial<ChromeTranslatorStatic>
     | undefined;
   if (
@@ -179,8 +179,9 @@ export class ChromeTranslatorEngine implements TranslationEngine {
         throw createAbortError();
       }
       try {
+        const input = texts[i] ?? '';
         const translated = await translator.translate(
-          texts[i],
+          input,
           options?.signal ? { signal: options.signal } : undefined,
         );
         if (options?.signal?.aborted) {

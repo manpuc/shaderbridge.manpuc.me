@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   /* =========================================
      iOS 26 CONCEPT: LIGHT MODE
   ========================================= */
@@ -26,10 +27,10 @@
   --color-track-bg: rgba(0, 0, 0, 0.07);
   --shadow-input: 0 1px 2px rgba(0, 0, 0, 0.04);
 
-  --color-danger: #d70015;
-  --color-warning: #b25e00;
+  --color-danger: #bf0013;
+  --color-warning: #8f4b00;
   /* Darker amber for better contrast on light bg */
-  --color-success: #1b7a32;
+  --color-success: #146c2a;
   --color-info: #0066cc;
 
   --shadow-sm: none;
@@ -53,6 +54,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   /* =========================================
      iOS 26 CONCEPT: AMOLED DARK MODE
   ========================================= */
@@ -249,6 +251,11 @@ button.secondary:active:not(:disabled),
   color: #ffffff;
   border-color: var(--color-danger);
   opacity: 1;
+}
+
+[data-theme='dark'] .dropzone-reset-btn:hover:not(:disabled) {
+  background-color: #c91d13;
+  border-color: #c91d13;
 }
 
 button.primary {
@@ -712,7 +719,8 @@ button.icon-btn.active {
 }
 
 .select-input:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: var(--color-accent-blue);
   box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.15);
 }
@@ -1406,7 +1414,7 @@ footer {
 
 .report-input::placeholder {
   color: var(--color-text-muted);
-  opacity: 0.8;
+  opacity: 1;
 }
 
 .report-input:hover {
@@ -1415,7 +1423,8 @@ footer {
 }
 
 .report-input:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   background: var(--color-input-bg-hover);
   border-color: var(--color-accent-blue);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent-blue) 18%, transparent);
@@ -1695,7 +1704,7 @@ footer {
 
 .report-search-input {
   width: 100%;
-  padding: 8px 12px 8px 36px;
+  padding: 8px 38px 8px 36px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-input-border);
   background: var(--color-input-bg);
@@ -1706,20 +1715,26 @@ footer {
   transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.report-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .report-search-input:hover {
   border-color: var(--color-input-border-hover);
   background-color: var(--color-input-bg-hover);
 }
 
 .report-search-input:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   border-color: var(--color-accent-blue);
   box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
 }
 
 .report-search-input::placeholder {
   color: var(--color-text-muted);
-  opacity: 0.7;
+  opacity: 1;
 }
 
 .report-filter-bar {
@@ -2389,3 +2404,93 @@ footer {
     margin-left: 0;
   }
 }
+
+/* ThemeToggle */
+.theme-toggle-btn {
+  --spring: var(--spring-bounce);
+}
+.theme-toggle-btn[data-animated="false"] * {
+  transition: none !important;
+}
+.theme-toggle-btn .pb-svg {
+  display: block;
+  transform-origin: center;
+}
+.theme-toggle-btn .pb-moon,
+.theme-toggle-btn .pb-sun-core,
+.theme-toggle-btn .pb-rays,
+.theme-toggle-btn .pb-ray {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+}
+
+/* Moon state (light theme -> show moon; sun exits first, moon enters after) */
+.theme-toggle-btn .pb-svg[data-icon="moon"] .pb-rays {
+  transform: rotate(60deg);
+  transition: transform 140ms ease-in;
+}
+.theme-toggle-btn .pb-svg[data-icon="moon"] .pb-ray {
+  transform: scale(0);
+  opacity: 0;
+  transition:
+    transform 100ms ease-in calc(var(--i) * 6ms),
+    opacity 80ms ease-in calc(var(--i) * 6ms);
+}
+.theme-toggle-btn .pb-svg[data-icon="moon"] .pb-sun-core {
+  transform: scale(0.45);
+  opacity: 0;
+  transition: transform 110ms ease-in 20ms, opacity 90ms ease-in 20ms;
+}
+.theme-toggle-btn .pb-svg[data-icon="moon"] .pb-moon {
+  transform: scale(1) rotate(0deg);
+  opacity: 1;
+  transition: transform 280ms var(--spring) 130ms, opacity 120ms ease-out 130ms;
+}
+
+/* Sun state (dark theme -> show sun; moon exits first, sun enters after) */
+.theme-toggle-btn .pb-svg[data-icon="sun"] .pb-moon {
+  transform: scale(0.45) rotate(35deg);
+  opacity: 0;
+  transition: transform 110ms ease-in, opacity 90ms ease-in;
+}
+.theme-toggle-btn .pb-svg[data-icon="sun"] .pb-sun-core {
+  transform: scale(1);
+  opacity: 1;
+  transition: transform 240ms var(--spring) 105ms, opacity 110ms ease-out 105ms;
+}
+.theme-toggle-btn .pb-svg[data-icon="sun"] .pb-rays {
+  transform: rotate(0deg);
+  transition: transform 260ms var(--spring) 105ms;
+}
+.theme-toggle-btn .pb-svg[data-icon="sun"] .pb-ray {
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    transform 190ms var(--spring) calc(125ms + var(--i) * 18ms),
+    opacity 120ms ease-out calc(125ms + var(--i) * 18ms);
+}
+
+.theme-toggle-btn[data-animated="true"] .pb-svg[data-icon="moon"] {
+  animation: pb-tilt-l 420ms var(--spring);
+}
+.theme-toggle-btn[data-animated="true"] .pb-svg[data-icon="sun"] {
+  animation: pb-tilt-r 420ms var(--spring);
+}
+@keyframes pb-tilt-l {
+  0% { transform: rotate(0deg); }
+  40% { transform: rotate(-20deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes pb-tilt-r {
+  0% { transform: rotate(0deg); }
+  40% { transform: rotate(20deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-btn * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
