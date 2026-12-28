@@ -66,4 +66,17 @@ describe('existing-translation merge', () => {
     );
     expect(merged.get('option.B')).toBe('');
   });
+
+  it('preserves source comments, blank lines, BOM, CRLF, and trailing comments when existing is null', () => {
+    const source = '\uFEFF# Header\r\n\r\noption.A=Alpha\t# note A\r\noption.B=Beta\r\n';
+    const out = mergeLangContent(source, null, new Map([['option.A', 'アルファ']]));
+    expect(out).toBe('\uFEFF# Header\r\n\r\noption.A=アルファ\t# note A\r\noption.B=Beta\r\n');
+  });
+
+  it('keeps source trailing comments over existing ones and handles duplicate source keys cleanly', () => {
+    const source = '\uFEFFoption.A=First\t# src note\r\noption.A=Second\t# src note 2\r\n';
+    const existing = 'option.A=既存訳\t# old note\n';
+    const out = mergeLangContent(source, existing, new Map());
+    expect(out).toBe('\uFEFFoption.A=既存訳\t# src note\r\noption.A=既存訳\t# src note 2\r\n');
+  });
 });

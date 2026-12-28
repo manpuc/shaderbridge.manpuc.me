@@ -1,5 +1,8 @@
-import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
 import type { ResolvedPair } from '../lang/pairs';
+
+// Preserve leading UTF-8 BOM so parseLang() can round-trip it (fflate's strFromU8 strips BOM).
+const utf8Decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 export type PackErrorCode = 'invalid-zip' | 'missing-source-lang';
 
@@ -109,8 +112,8 @@ export function readPack(data: Uint8Array, pair: ResolvedPair): ShaderPack {
     prefix,
     sourcePath,
     targetPath,
-    sourceContent: strFromU8(files[found.rawKey]),
-    existingTarget: existing ? strFromU8(existing) : null,
+    sourceContent: utf8Decoder.decode(files[found.rawKey]),
+    existingTarget: existing ? utf8Decoder.decode(existing) : null,
   };
 }
 

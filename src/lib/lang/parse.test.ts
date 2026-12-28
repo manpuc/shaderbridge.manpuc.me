@@ -80,4 +80,47 @@ describe('line-preserving lang parser', () => {
     ]);
     expect(serializeLang(doc)).toBe(content);
   });
+
+  it('preserves # inside values and splits at the first tab-hash trailing comment', () => {
+    const content = [
+      'option.HEX=Color #FFAA00',
+      'option.HASH=alpha # not comment',
+      'option.MULTI=value\t# first\t# second',
+      '',
+    ].join('\n');
+    const doc = parseLang(content);
+    expect([...langEntries(doc).entries()]).toEqual([
+      ['option.HEX', 'Color #FFAA00'],
+      ['option.HASH', 'alpha # not comment'],
+      ['option.MULTI', 'value'],
+    ]);
+    expect(doc.lines[2]).toEqual({
+      type: 'entry',
+      key: 'option.MULTI',
+      value: 'value',
+      trailingComment: '\t# first\t# second',
+    });
+    expect(serializeLang(doc)).toBe(content);
+  });
+
+  it('preserves BOM and CRLF when overriding entries and handles BOM-only input', () => {
+    const content = '\uFEFF# header\r\noption.A=Alpha\r\noption.B=Beta\r\n';
+    const doc = parseLang(content);
+    const out = serializeLang(doc, new Map([['option.A', 'アルファ']]));
+    expect(out).toBe('\uFEFF# header\r\noption.A=アルファ\r\noption.B=Beta\r\n');
+
+    const bomOnly = parseLang('\uFEFF');
+    expect(bomOnly.bom).toBe(true);
+    expect(langEntries(bomOnly).size).toBe(0);
+    expect(serializeLang(bomOnly)).toBe('\uFEFF');
+  });
+
+  it('uses last-entry-wins in langEntries, overrides duplicate lines, and trims keys around =', () => {
+    const content = '  option.A  =First\noption.A=Second\n';
+    const doc = parseLang(content);
+    expect([...langEntries(doc).entries()]).toEqual([['option.A', 'Second']]);
+    expect(serializeLang(doc, new Map([['option.A', '上書き']]))).toBe(
+      'option.A=上書き\noption.A=上書き\n',
+    );
+  });
 });

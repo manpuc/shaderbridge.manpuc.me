@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, Download, X } from 'lucide-react';
 import { formatMessage, type Translation } from '@/lib/i18n';
 import type {
