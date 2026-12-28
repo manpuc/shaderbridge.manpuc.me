@@ -13,7 +13,7 @@ export interface LangDocument {
 // comments, blank lines and order must survive a round trip because the
 // output file is handed back to the game as a complete lang file.
 export function parseLang(content: string): LangDocument {
-  const bom = content.startsWith('﻿');
+  const bom = content.startsWith('\uFEFF');
   const body = bom ? content.slice(1) : content;
   const eol = body.includes('\r\n') ? '\r\n' : '\n';
   const trailingNewline = body.length > 0 && (body.endsWith('\n') || body.endsWith('\r'));
@@ -62,5 +62,5 @@ export function serializeLang(
   });
   let out = rendered.join(doc.eol);
   if (doc.trailingNewline && rendered.length > 0) out += doc.eol;
-  return (doc.bom ? '﻿' : '') + out;
+  return (doc.bom ? '\uFEFF' : '') + out;
 }

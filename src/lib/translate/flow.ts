@@ -218,7 +218,10 @@ export async function translateLoadedPack(
           );
 
           for (let i = 0; i < batchOut.length; i++) {
-            applyBatchItem(i, batchOut[i]);
+            const translated = batchOut[i];
+            if (translated !== undefined) {
+              applyBatchItem(i, translated);
+            }
           }
           completedBase += recordedInBatch.size;
 
@@ -251,39 +254,41 @@ export async function translateLoadedPack(
   let untranslatedCount = 0;
 
   for (const [key, source] of sourceEntries) {
-    if (existingEntries.has(key)) {
-      const translation = existingEntries.get(key)!;
-      const missingTokens = findMissingProtectedTokens(source, translation);
+    const existingValue = existingEntries.get(key);
+    if (existingValue !== undefined) {
+      const missingTokens = findMissingProtectedTokens(source, existingValue);
       entries.push({
         key,
         source,
-        translation,
+        translation: existingValue,
         status: 'existing',
-        warnings: validateTranslation(source, translation, missingTokens.length === 0),
+        warnings: validateTranslation(source, existingValue, missingTokens.length === 0),
         missingTokens,
       });
-    } else if (translatedMap.has(key)) {
-      const item = translatedMap.get(key)!;
-      entries.push({
-        key,
-        source,
-        translation: item.translation,
-        status: 'translated',
-        warnings: item.warnings,
-        missingTokens: item.missingTokens,
-      });
-      translatedCount++;
     } else {
-      // Untranslated keys always fall back to source text so no key is ever dropped.
-      entries.push({
-        key,
-        source,
-        translation: source,
-        status: 'untranslated',
-        warnings: [],
-        missingTokens: [],
-      });
-      untranslatedCount++;
+      const item = translatedMap.get(key);
+      if (item !== undefined) {
+        entries.push({
+          key,
+          source,
+          translation: item.translation,
+          status: 'translated',
+          warnings: item.warnings,
+          missingTokens: item.missingTokens,
+        });
+        translatedCount++;
+      } else {
+        // Untranslated keys always fall back to source text so no key is ever dropped.
+        entries.push({
+          key,
+          source,
+          translation: source,
+          status: 'untranslated',
+          warnings: [],
+          missingTokens: [],
+        });
+        untranslatedCount++;
+      }
     }
   }
 

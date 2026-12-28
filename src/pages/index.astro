@@ -11,12 +11,11 @@ const t = getTranslation(lang);
 ---
 
 <Layout title={t.title} description={t.metaDescription} lang={lang}>
-	<div class="top-controls">
-		<ThemeToggle client:load label={t.themeToggleLabel} />
-	</div>
-
 	<div class="container">
 		<header>
+			<div class="top-controls">
+				<ThemeToggle client:load label={t.themeToggleLabel} />
+			</div>
 			<div class="brand-name">{t.heading}</div>
 			<h1>{t.h1Title}</h1>
 			<p class="description">{t.description}</p>

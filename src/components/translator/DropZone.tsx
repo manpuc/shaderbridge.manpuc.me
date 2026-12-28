@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { FileArchive, RotateCcw, Upload } from 'lucide-react';
 import { formatMessage, type Translation } from '@/lib/i18n';
 import type { ResolvedPair } from '@/lib/lang/pairs';
@@ -188,7 +188,7 @@ export default function DropZone({
     inputRef.current?.click();
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (file && !disabled) {
@@ -198,14 +198,14 @@ export default function DropZone({
     }
   };
 
-  const handleZoneDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleZoneDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     (e.nativeEvent as unknown as { _pbHandled?: boolean })._pbHandled = true;
     setLocalDragOver(false);
     if (disabled) return;
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0) {
-      playDropLandingAndSelect(files[0], { x: e.clientX, y: e.clientY });
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      playDropLandingAndSelect(file, { x: e.clientX, y: e.clientY });
     } else {
       onEmptyDrop();
     }
@@ -310,7 +310,7 @@ export default function DropZone({
                     </>
                   )}
                 </p>
-                <p className="dropzone-hint">
+                <p id="dropzone-hint" className="dropzone-hint">
                   {formatMessage(t.dropzoneHint, { file: pair.sourcePath })}
                 </p>
               </div>
@@ -318,6 +318,7 @@ export default function DropZone({
               <button
                 type="button"
                 className="primary dropzone-select-btn"
+                aria-describedby={error ? 'dropzone-hint dropzone-error' : 'dropzone-hint'}
                 onClick={(e) => {
                   e.stopPropagation();
                   openPicker();
@@ -329,7 +330,7 @@ export default function DropZone({
             </div>
 
             {error && (
-              <p className="report-error dropzone-error" role="alert">
+              <p id="dropzone-error" className="report-error dropzone-error" role="alert">
                 {error}
               </p>
             )}

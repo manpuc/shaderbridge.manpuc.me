@@ -9,7 +9,10 @@ export default function ThemeToggle({ label }: { label: string }) {
   useEffect(() => {
     let savedTheme: 'light' | 'dark' | null = null;
     try {
-      savedTheme = localStorage.getItem('theme') as 'light' | 'dark' | null;
+      const raw = localStorage.getItem('theme');
+      if (raw === 'light' || raw === 'dark') {
+        savedTheme = raw;
+      }
     } catch { /* ignore */ }
     const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const currentTheme = savedTheme || systemTheme;
@@ -30,14 +33,14 @@ export default function ThemeToggle({ label }: { label: string }) {
   const iconState = theme === 'light' ? 'moon' : 'sun';
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={toggleTheme}
-        className="icon-btn theme-toggle-btn"
-        data-animated={animated ? 'true' : 'false'}
-        aria-label={label}
-      >
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="icon-btn theme-toggle-btn"
+      data-animated={animated ? 'true' : 'false'}
+      aria-label={label}
+      aria-pressed={theme === 'dark'}
+    >
         <svg
           className="pb-svg"
           data-icon={iconState}
@@ -67,98 +70,6 @@ export default function ThemeToggle({ label }: { label: string }) {
             ))}
           </g>
         </svg>
-      </button>
-
-      <style dangerouslySetInnerHTML={{
-        __html: `
-        .theme-toggle-btn {
-          --spring: var(--spring-bounce);
-        }
-        .theme-toggle-btn[data-animated="false"] * {
-          transition: none !important;
-        }
-        .theme-toggle-btn .pb-svg {
-          display: block;
-          transform-origin: center;
-        }
-        .theme-toggle-btn .pb-moon,
-        .theme-toggle-btn .pb-sun-core,
-        .theme-toggle-btn .pb-rays,
-        .theme-toggle-btn .pb-ray {
-          transform-box: view-box;
-          transform-origin: 12px 12px;
-        }
-
-        /* Moon state (light theme -> show moon; sun exits first, moon enters after) */
-        .theme-toggle-btn .pb-svg[data-icon="moon"] .pb-rays {
-          transform: rotate(60deg);
-          transition: transform 140ms ease-in;
-        }
-        .theme-toggle-btn .pb-svg[data-icon="moon"] .pb-ray {
-          transform: scale(0);
-          opacity: 0;
-          transition:
-            transform 100ms ease-in calc(var(--i) * 6ms),
-            opacity 80ms ease-in calc(var(--i) * 6ms);
-        }
-        .theme-toggle-btn .pb-svg[data-icon="moon"] .pb-sun-core {
-          transform: scale(0.45);
-          opacity: 0;
-          transition: transform 110ms ease-in 20ms, opacity 90ms ease-in 20ms;
-        }
-        .theme-toggle-btn .pb-svg[data-icon="moon"] .pb-moon {
-          transform: scale(1) rotate(0deg);
-          opacity: 1;
-          transition: transform 280ms var(--spring) 130ms, opacity 120ms ease-out 130ms;
-        }
-
-        /* Sun state (dark theme -> show sun; moon exits first, sun enters after) */
-        .theme-toggle-btn .pb-svg[data-icon="sun"] .pb-moon {
-          transform: scale(0.45) rotate(35deg);
-          opacity: 0;
-          transition: transform 110ms ease-in, opacity 90ms ease-in;
-        }
-        .theme-toggle-btn .pb-svg[data-icon="sun"] .pb-sun-core {
-          transform: scale(1);
-          opacity: 1;
-          transition: transform 240ms var(--spring) 105ms, opacity 110ms ease-out 105ms;
-        }
-        .theme-toggle-btn .pb-svg[data-icon="sun"] .pb-rays {
-          transform: rotate(0deg);
-          transition: transform 260ms var(--spring) 105ms;
-        }
-        .theme-toggle-btn .pb-svg[data-icon="sun"] .pb-ray {
-          transform: scale(1);
-          opacity: 1;
-          transition:
-            transform 190ms var(--spring) calc(125ms + var(--i) * 18ms),
-            opacity 120ms ease-out calc(125ms + var(--i) * 18ms);
-        }
-
-        .theme-toggle-btn[data-animated="true"] .pb-svg[data-icon="moon"] {
-          animation: pb-tilt-l 420ms var(--spring);
-        }
-        .theme-toggle-btn[data-animated="true"] .pb-svg[data-icon="sun"] {
-          animation: pb-tilt-r 420ms var(--spring);
-        }
-        @keyframes pb-tilt-l {
-          0% { transform: rotate(0deg); }
-          40% { transform: rotate(-20deg); }
-          100% { transform: rotate(0deg); }
-        }
-        @keyframes pb-tilt-r {
-          0% { transform: rotate(0deg); }
-          40% { transform: rotate(20deg); }
-          100% { transform: rotate(0deg); }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .theme-toggle-btn * {
-            transition: none !important;
-            animation: none !important;
-          }
-        }
-      `}} />
-    </>
+    </button>
   );
 }

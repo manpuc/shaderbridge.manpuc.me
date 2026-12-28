@@ -58,7 +58,7 @@ const ja: Translation = {
 	enginePrepareError: "言語パックの取得に失敗しました。通信環境をご確認のうえ再試行してください。",
 	engineReasonBrowserUnsupported: "このブラウザは組み込み Translator API に対応していません（デスクトップ版 Chrome 138+ / Edge 148+ が必要です）。",
 	engineReasonPairUnsupported: "このブラウザでは選択された言語ペアがサポートされていません。",
-	engineReasonNotImplemented: "Transformers.js エンジンは現在準備中です（Phase 5 で対応予定）。",
+	engineReasonNotImplemented: "Transformers.js エンジンは現在準備中です。",
 	engineReasonDownloadFailed: "言語パックのダウンロードに失敗しました。",
 	engineGuidanceToTransformers: "このブラウザでは Chrome Translator を利用できません。代替エンジン（Transformers.js）側へ切り替えてご確認ください。",
 	engineSwitchToTransformers: "Transformers.js へ切替",
